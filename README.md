@@ -224,6 +224,13 @@ Set them per deck (frontmatter) or per slide (directive). A slide's transition p
 | `glitch` | | Jittery RGB-split offsets; the slide swaps halfway. |
 | `datamosh` | | Hard cut through a datamosh: the old slide's blocks smear into the new one, hold for 25% of `duration`, then heal block by block. Arg: block size in px (default `32`). |
 | `pixelsort` | | The old slide melts into sorted pixel streaks, and the new one sorts back out. Arg `up` (default), `down`, `left`, `right`: the sort direction. |
+| `distort_fade` | `distort-fade` | Crossfade while noise warps the content, peaking halfway. |
+| `jpeg_glitch` | `jpeg-glitch` | Hard cut through a real JPEG glitch (encode, corrupt bytes, decode) that peaks halfway. Params `iterations` (default `4`), `quality` (0–1, default `0.1`). |
+| `lens_distortion` | `lens-distortion`, `lens` | A lens warp grows from the center, swaps the slide at the peak and relaxes. Params `strength` (default `1`), `dispersion` (default `0.6`), `zoom` (default `3`). |
+| `pixel_scan` | `pixel-scan` | A front of glowing pixel cells takes the old slide away; a second front brings the new one in. Arg `right` (default), `left`, `up`, `down`, `center`. Param `blackout` (default `true`). |
+| `pixel_stretch` | `pixel-stretch` | The old slide stretches into vertical streaks from the top down, then the new one settles from the top down. |
+| `slit_scan` | `slit-scan` | A scan line smears the old slide into stripes with RGB lag; a second sweep draws the new one out. |
+| `tile` | | The old slide splits into tiles that shrink away. Args in any order: direction `center` (default), `left`, `right`, `up`, `down`; shape `hex` (default) or `square`; tile count (default `12`). Param `shadow` (default `0.5`). |
 | `none` | | No animation. |
 
 Unknown names fall back to `crossfade`. `duration` is in seconds (default `0.5`).

@@ -23,8 +23,28 @@ function preset(
 const DIRECTIONS = ["left", "right", "up", "down"];
 
 /** First arg that names a direction, else `fallback`. */
-export function parseDirection(args: string[], fallback: string): { direction: string } {
-  return { direction: args.find((a) => DIRECTIONS.includes(a)) ?? fallback };
+export function parseDirection(
+  args: string[],
+  fallback: string,
+  allowed: string[] = DIRECTIONS,
+): { direction: string } {
+  return { direction: args.find((a) => allowed.includes(a)) ?? fallback };
+}
+
+/** `tile [direction] [hex|square] [count]`, in any order. Missing words keep the preset's defaults. */
+export function parseTileArgs(args: string[]): TransitionParams | undefined {
+  const params: TransitionParams = {};
+  for (const a of args) {
+    const n = Number(a);
+    if ([...DIRECTIONS, "center"].includes(a)) {
+      params.direction = a;
+    } else if (a === "hex" || a === "square") {
+      params.shape = a;
+    } else if (Number.isFinite(n) && n >= 1) {
+      params.count = Math.round(n);
+    }
+  }
+  return Object.keys(params).length > 0 ? params : undefined;
 }
 
 export function parseDatamoshArgs(args: string[]): { blockSize: number } {
@@ -54,6 +74,18 @@ registerTransition(preset("glitch_slide", "GlitchSlide"), ["glitch-slide"]);
 registerTransition(preset("glitch", "Glitch"));
 registerTransition(preset("datamosh", "Datamosh", parseDatamoshArgs));
 registerTransition(preset("pixelsort", "Pixelsort", (args) => parseDirection(args, "up")));
+registerTransition(preset("distort_fade", "DistortFade"), ["distort-fade"]);
+registerTransition(preset("jpeg_glitch", "JpegGlitch"), ["jpeg-glitch"]);
+registerTransition(preset("lens_distortion", "LensDistortion"), ["lens-distortion", "lens"]);
+registerTransition(
+  preset("pixel_scan", "PixelScan", (args) =>
+    parseDirection(args, "right", [...DIRECTIONS, "center"]),
+  ),
+  ["pixel-scan"],
+);
+registerTransition(preset("pixel_stretch", "PixelStretch"), ["pixel-stretch"]);
+registerTransition(preset("slit_scan", "SlitScan"), ["slit-scan"]);
+registerTransition(preset("tile", "Tile", parseTileArgs));
 
 /** Names of all registered transitions (not aliases). */
 export function transitionNames(): string[] {

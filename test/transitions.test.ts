@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveTransition, transitionNames } from "../src/runtime/transitions/index.ts";
 import { parseTransition } from "../src/runtime/frontmatter.ts";
-import { parseDatamoshArgs, parseDirection } from "../src/runtime/transitions/index.ts";
+import { parseDatamoshArgs, parseDirection, parseTileArgs } from "../src/runtime/transitions/index.ts";
 
 const resolve = (s: string) => resolveTransition(parseTransition(s));
 
@@ -33,6 +33,20 @@ test("all transitions and aliases resolve", (t) => {
     glitch: "glitch",
     datamosh: "datamosh",
     pixelsort: "pixelsort",
+    distort_fade: "distort_fade",
+    "distort-fade": "distort_fade",
+    jpeg_glitch: "jpeg_glitch",
+    "jpeg-glitch": "jpeg_glitch",
+    lens_distortion: "lens_distortion",
+    "lens-distortion": "lens_distortion",
+    lens: "lens_distortion",
+    pixel_scan: "pixel_scan",
+    "pixel-scan": "pixel_scan",
+    pixel_stretch: "pixel_stretch",
+    "pixel-stretch": "pixel_stretch",
+    slit_scan: "slit_scan",
+    "slit-scan": "slit_scan",
+    tile: "tile",
   };
   for (const [name, def] of Object.entries(expected)) {
     assert.equal(resolve(name)?.def.name, def, name);
@@ -41,10 +55,17 @@ test("all transitions and aliases resolve", (t) => {
     "crossfade",
     "crosszoom",
     "datamosh",
+    "distort_fade",
     "glitch",
     "glitch_slide",
+    "jpeg_glitch",
+    "lens_distortion",
+    "pixel_scan",
+    "pixel_stretch",
     "pixelsort",
+    "slit_scan",
     "swipe",
+    "tile",
     "zoom",
     "zoom_blur",
   ]);
@@ -72,6 +93,14 @@ test("swipe and pixelsort args", (t) => {
   assert.deepEqual(resolve("swipe sideways")?.params, { direction: "left" });
   assert.deepEqual(resolve("pixelsort")?.params, { direction: "up" });
   assert.deepEqual(resolve("pixelsort left")?.params, { direction: "left" });
+  assert.deepEqual(resolve("pixel_scan")?.params, { direction: "right" });
+  assert.deepEqual(resolve("pixel_scan center")?.params, { direction: "center" });
+  assert.equal(resolve("tile")?.params, undefined);
+  assert.deepEqual(resolve("tile left square 8")?.params, {
+    direction: "left",
+    shape: "square",
+    count: 8,
+  });
   assert.equal(resolve("crossfade whatever")?.params, undefined);
 });
 
@@ -82,4 +111,11 @@ test("arg parsers", () => {
   assert.deepEqual(parseDatamoshArgs(["1"]), { blockSize: 32 });
   assert.deepEqual(parseDirection([], "up"), { direction: "up" });
   assert.deepEqual(parseDirection(["x", "down"], "up"), { direction: "down" });
+  assert.deepEqual(parseDirection(["center"], "up"), { direction: "up" });
+  assert.deepEqual(parseTileArgs(["0", "x"]), undefined);
+  assert.deepEqual(parseTileArgs(["hex", "center", "12.4"]), {
+    shape: "hex",
+    direction: "center",
+    count: 12,
+  });
 });
