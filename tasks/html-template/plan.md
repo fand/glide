@@ -53,13 +53,40 @@ Example:
 </html>
 ```
 
+## Front-matter meta (required)
+
+OGP and favicon must work without a template. Key names follow Marp
+(`description` `url` `image`) and Slidev (`favicon`).
+
+```yaml
+title: FEC 2026
+description: Talk at FEC 2026
+url: https://example.com/fec2026/
+image: ./ogp.png
+favicon: ./favicon.png
+```
+
+Output in glide's head (also with a template, at `<meta name="glide">`):
+
+- `<meta name="description">`, `og:title`, `og:description`, `og:url`, `og:image`, `og:type=website`
+- `twitter:card` = `summary_large_image` when `image` is set
+- `<link rel="icon">` for `favicon`
+- `<link rel="canonical">` for `url`
+
+Rules:
+
+- `image`: OGP needs an absolute URL. A relative path is resolved against `url`.
+  Relative `image` without `url`: warn and skip `og:image`.
+- `build` copies local `image` / `favicon` like `css:`.
+- Skip a generated tag if the template already has the same one
+  (same `name` / `property`, or `rel="icon"`).
+- Runtime-only `run()` does not add these; crawlers do not run JS.
+
 ## Out of scope (later)
 
 - Deck in a non-fullscreen container (multi-column page). Runtime is fullscreen-only now:
   `position: fixed` / `100vh` in `slide.css`, `window.innerWidth` click zones and
   window-wide keys in `deck.ts`.
-- Front-matter meta keys (`description`, `url`, `image`, twitter card). Separate commit.
-  Skip a generated meta if the template already has the same one.
 
 ## Checklist
 
@@ -69,4 +96,7 @@ Example:
 - [ ] `build` copies template assets
 - [ ] Tests: merge, missing placeholder error, build copy
 - [ ] README
+- [ ] Meta keys: `description` `url` `image` `favicon` (separate commit, can land first)
+- [ ] `build` copies `image` / `favicon`
+- [ ] Tests: meta output, relative image + url, skip duplicates
 - [ ] Try with fec2026 (bg-noise via template)
