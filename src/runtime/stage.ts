@@ -1,7 +1,10 @@
-import { VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
-import type { Deck } from "./deck.ts";
+import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
+import type { Deck, StepContext } from "./deck.ts";
 import { staticClone } from "./clone.ts";
-import { resolveTransition, type TransitionMap } from "./transitions/index.ts";
+import { parseNumber, parseTransition, type Transition } from "./frontmatter.ts";
+import { expandTransition } from "./parse.ts";
+import { resolveTransition, type ResolvedTransition, type TransitionMap } from "./transitions/index.ts";
+import { Region, regionRects, type ShaderClass } from "./transitions/region.ts";
 
 export type Transitions = { destroy(): void };
 
@@ -97,6 +100,36 @@ function probeHitTest(stage: HTMLElement): boolean {
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+const isShaderClass = (cls: TransitionClass<any>): cls is ShaderClass =>
+  cls.prototype instanceof ShaderTransition;
+
+/** Load a resolved transition's class; null (logged) if it fails. */
+async function loadClass(resolved: ResolvedTransition): Promise<TransitionClass<any> | null> {
+  try {
+    return await resolved.def.load();
+  } catch (e) {
+    console.error(`glide: transition "${resolved.def.name}" failed to load.`, e);
+    return null;
+  }
+}
+
+const stepWarned = new Set<string>();
+
+/**
+ * The transition for a step: the first changing element's `data-step-transition`,
+ * else the deck's `stepTransition`. Duration: `data-step-duration`, then the
+ * transition's own, then the deck's `stepDuration`.
+ */
+function stepTransition(deck: Deck, els: HTMLElement[]): { t: Transition; duration: number } {
+  // An empty attribute counts as unset.
+  const attr = (name: string) => els.map((e) => e.getAttribute(name)?.trim()).find((v) => v);
+  const name = attr("data-step-transition");
+  const t = name ? expandTransition(parseTransition(name), deck.meta.transitionDefs) : deck.stepDefaults.transition;
+  const d = attr("data-step-duration");
+  const duration = (d ? parseNumber(d) : undefined) ?? t.duration ?? deck.stepDefaults.duration;
+  return { t, duration };
+}
 
 /**
  * Run slide transitions on `deck.stage` with `vfx.addTransition`.
@@ -347,6 +380,66 @@ export async function attachTransitions(
       park(id);
     }
   });
+
+  /**
+   * Run a step change through `Region`, so the shader runs only over the
+   * changing elements. Instant when the stage can't show it.
+   */
+  async function onStep(ctx: StepContext): Promise<void> {
+    const instant = async () => {
+      ctx.apply();
+      await recapture();
+    };
+    if (
+      !hic ||
+      vfx.reducedMotion ||
+      isPlain(ctx.slide) ||
+      parksIdle(ctx.slide) ||
+      ctx.els.length === 0
+    ) {
+      return instant();
+    }
+    // Bump only here: a parked slide's swap must still park it after an instant step.
+    const id = ++seq;
+
+    const { t, duration } = stepTransition(deck, ctx.els);
+    let resolved = resolveTransition(t, local);
+    if (!resolved || duration <= 0) {
+      return instant();
+    }
+    let cls = await loadClass(resolved);
+    if (!cls || !isShaderClass(cls)) {
+      const name = resolved.def.name;
+      if (!stepWarned.has(name)) {
+        stepWarned.add(name);
+        console.warn(`glide: step transition "${name}" can't run on a part of the slide; using crossfade.`);
+      }
+      resolved = resolveTransition({ name: "crossfade", args: [] }, local);
+      cls = resolved && (await loadClass(resolved));
+    }
+    if (id !== seq || !resolved || !cls || !isShaderClass(cls)) {
+      return instant();
+    }
+
+    // Hidden elements keep their box (`visibility: hidden`), so measure before the change.
+    const rects = regionRects(stage, ctx.els);
+    await transition.run(() => ctx.apply(), {
+      transition: Region,
+      params: { inner: cls, innerParams: resolved.params, rects },
+      duration,
+      ease: t.ease,
+      reverse: ctx.direction === -1,
+    });
+    // As in the swap handler: the first run wraps the stage.
+    if (!wrapped && !vfx.reducedMotion) {
+      onWrapped();
+    }
+    if (id === seq && parksIdle(ctx.slide)) {
+      park(id);
+    }
+  }
+  deck.setStepHandler(onStep);
+
   return {
     destroy() {
       destroyed = true;
@@ -357,6 +450,7 @@ export async function attachTransitions(
         stage.removeEventListener(t, kick, true);
       }
       deck.setSwapHandler(null);
+      deck.setStepHandler(null);
       deck.setPlainDom(null);
       transition.destroy();
       vfx.destroy();
