@@ -112,7 +112,7 @@ Right
 
 - Slides split on `---` lines (ignored inside code fences).
 - Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
-- Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->`, `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`. They override the frontmatter.
+- Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->` (`A | B` for a different back one, see [Going back](#going-back)), `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`. They override the frontmatter.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
 - `|||` splits a `two-column` slide into left and right. Headings at the top of the left side span both columns. To keep a heading in the left column, put text before it.
 - Markdown links open in a new tab, like Slidev. Links starting with `.`, `/` or `#` (e.g. `[next](#3)`) stay in the tab. To choose yourself, write `<a href="..." target="...">`.
@@ -311,6 +311,22 @@ transitionDefs:
 ```
 
 A slide's `<!-- duration -->` beats the transition's `duration`, which beats the deck's.
+
+### Going back
+
+By default, going back plays the transition in reverse. Write `forward | back` to use another one when going back:
+
+```md
+<!-- transition: zoom_in | fade -->
+<!-- duration: 3 | 1 -->
+```
+
+Going from the slide before to this one zooms in for 3s. Going back from this slide fades for 1s.
+
+- On a slide, the back side is used when leaving that slide backward (it pairs with the forward side, which is used when entering it).
+- Works in the frontmatter too (`transition: swipe | fade`, `duration: 0.5 | 0.2`). A slide's sides override the deck's one by one: `<!-- transition: | fade -->` keeps the deck's forward transition.
+- An empty back side (`<!-- transition: zoom_in | -->`) plays `zoom_in` in reverse, even if the deck sets a back transition.
+- Back duration: the slide's, then the back transition's own `duration`, then the deck's. A slide's forward `duration` doesn't apply to its back transition.
 
 Moving content is re-captured every frame automatically; see [What the GPU stage can show](#what-the-gpu-stage-can-show).
 

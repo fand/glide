@@ -328,12 +328,16 @@ export async function attachTransitions(
     const id = ++seq;
     const leaving = deck.slides[ctx.from];
     const entering = deck.slides[ctx.to];
-    const owner = ctx.direction === 1 ? entering : leaving;
-    const resolved = resolveTransition(owner.transition, local);
+    // Forward: the entering slide's transition. Back: the leaving slide's back
+    // transition, else its forward one in reverse.
+    const back = ctx.direction === -1;
+    const t = back ? (leaving.transitionBack ?? leaving.transition) : entering.transition;
+    const duration = back ? leaving.durationBack : entering.duration;
+    const resolved = resolveTransition(t, local);
 
     let cls: TransitionClass<any> | null = null;
     // `gpu: false` slides are never captured, so there is nothing to animate.
-    if (resolved && owner.duration > 0 && !isPlain(ctx.from) && !isPlain(ctx.to)) {
+    if (resolved && duration > 0 && !isPlain(ctx.from) && !isPlain(ctx.to)) {
       try {
         cls = await resolved.def.load();
       } catch (e) {
@@ -367,9 +371,9 @@ export async function attachTransitions(
       {
         transition: cls,
         params: resolved.params,
-        duration: owner.duration,
-        ease: owner.transition.ease,
-        reverse: ctx.direction === -1,
+        duration,
+        ease: t.ease,
+        reverse: back && !leaving.transitionBack,
       },
     );
     if (!wrapped && !vfx.reducedMotion) {

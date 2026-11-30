@@ -9,6 +9,7 @@ import {
   parseLayout,
   parseNumber,
   parseTransition,
+  splitBack,
   type Frontmatter,
   type Layout,
   type Transition,
@@ -22,6 +23,10 @@ export type Slide = {
   htmlRight?: string;
   transition: Transition;
   duration: number;
+  /** Used when going back from this slide. Unset = `transition` played in reverse. */
+  transitionBack?: Transition;
+  /** Seconds, when going back from this slide. */
+  durationBack: number;
   layout: Layout;
   theme?: string;
   /**
@@ -194,23 +199,35 @@ export function parse(md: string): ParsedDeck {
       html: "",
       transition: meta.transition ?? { name: DEFAULT_TRANSITION, args: [] },
       duration: DEFAULT_DURATION,
+      transitionBack: meta.transitionBack,
+      durationBack: DEFAULT_DURATION,
       layout: meta.layout ?? "normal",
       theme: undefined,
       data: {},
     };
 
     let duration: number | undefined;
+    let durationBack: number | undefined;
     for (const [key, value] of Object.entries(directives)) {
       const str = value === true ? "" : value;
       switch (key) {
-        case "transition":
-          if (str) {
-            slide.transition = parseTransition(str);
+        case "transition": {
+          const [fwd, back] = splitBack(str);
+          if (fwd) {
+            slide.transition = parseTransition(fwd);
+          }
+          if (back !== undefined) {
+            // Empty right side: play `transition` in reverse, even if the deck sets a back one.
+            slide.transitionBack = back ? parseTransition(back) : undefined;
           }
           break;
-        case "duration":
-          duration = parseNumber(str) ?? duration;
+        }
+        case "duration": {
+          const [fwd, back] = splitBack(str);
+          duration = parseNumber(fwd) ?? duration;
+          durationBack = (back === undefined ? undefined : parseNumber(back)) ?? durationBack;
           break;
+        }
         case "layout":
           slide.layout = parseLayout(str) ?? slide.layout;
           break;
@@ -239,6 +256,13 @@ export function parse(md: string): ParsedDeck {
     slide.transition = expandTransition(slide.transition, meta.transitionDefs);
     // Slide directive, then the transition's own, then the deck's.
     slide.duration = duration ?? slide.transition.duration ?? meta.duration ?? DEFAULT_DURATION;
+    if (slide.transitionBack) {
+      slide.transitionBack = expandTransition(slide.transitionBack, meta.transitionDefs);
+      slide.durationBack =
+        durationBack ?? slide.transitionBack.duration ?? meta.durationBack ?? meta.duration ?? DEFAULT_DURATION;
+    } else {
+      slide.durationBack = durationBack ?? meta.durationBack ?? slide.duration;
+    }
 
     if (slide.layout === "two-column") {
       const [left, ...rest] = splitOutsideFences(src, "|||");

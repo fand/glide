@@ -229,6 +229,54 @@ test("transitionDefs names expand on slides; duration order", () => {
   assert.equal(c.duration, 0.5);
 });
 
+test("back transition and duration with |", () => {
+  const md = [
+    "---",
+    "transition: swipe | fade",
+    "duration: 1 | 0.3",
+    "transitionDefs:",
+    "  slow:",
+    "    type: crossfade",
+    "    duration: 2",
+    "---",
+    "# A",
+    "---",
+    "<!-- transition: zoom_in | slow -->",
+    "<!-- duration: 3 -->",
+    "# B",
+    "---",
+    "<!-- transition: zoom_in |  -->",
+    "# C",
+    "---",
+    "<!-- transition: | crossfade -->",
+    "<!-- duration: | 0.7 -->",
+    "# D",
+  ].join("\n");
+  const [a, b, c, d] = parse(md).slides;
+  assert.equal(a.transition.name, "swipe");
+  assert.equal(a.duration, 1);
+  assert.equal(a.transitionBack?.name, "fade");
+  assert.equal(a.durationBack, 0.3);
+  // Slide `duration` is for going forward only; the def's duration wins for back.
+  assert.equal(b.transition.name, "zoom_in");
+  assert.equal(b.duration, 3);
+  assert.equal(b.transitionBack?.name, "crossfade");
+  assert.equal(b.durationBack, 2);
+  // Empty right side: reverse playback of `transition`.
+  assert.equal(c.transitionBack, undefined);
+  assert.equal(c.durationBack, 0.3);
+  // Empty left side keeps the deck's forward transition.
+  assert.equal(d.transition.name, "swipe");
+  assert.equal(d.transitionBack?.name, "crossfade");
+  assert.equal(d.durationBack, 0.7);
+});
+
+test("no | : back is the forward transition in reverse", () => {
+  const [a] = parse("<!-- transition: fade -->\n<!-- duration: 2 -->\n# A").slides;
+  assert.equal(a.transitionBack, undefined);
+  assert.equal(a.durationBack, 2);
+});
+
 test("params by name win over words", (t) => {
   t.mock.method(console, "warn", () => {});
   const r = resolveTransition({ name: "pixelsort", args: ["up"], params: { direction: "left" } });

@@ -24,6 +24,10 @@ export type Frontmatter = {
   theme?: string;
   transition?: Transition;
   duration?: number;
+  /** For going back (`transition: zoom_in | fade`). Unset = `transition` played in reverse. */
+  transitionBack?: Transition;
+  /** For going back (`duration: 3 | 1`). */
+  durationBack?: number;
   /** Transition for `data-step` elements. Same syntax as `transition`. */
   stepTransition?: Transition;
   /** Seconds, for `data-step` elements. */
@@ -59,6 +63,12 @@ export function parseHeaderItem(s: string): HeaderItem {
   const t = unquote(s.trim());
   const m = t.match(/^\[(.*)\]\((.*)\)$/);
   return m ? { text: m[1], url: m[2] } : { text: t };
+}
+
+/** `a | b` -> `["a", "b"]`; `a` -> `["a", undefined]`. Both trimmed. */
+export function splitBack(s: string): [string, string | undefined] {
+  const i = s.indexOf("|");
+  return i < 0 ? [s.trim(), undefined] : [s.slice(0, i).trim(), s.slice(i + 1).trim()];
 }
 
 export function parseTransition(s: string): Transition {
@@ -238,7 +248,20 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
       case "theme":
         meta.theme = value || undefined;
         break;
-      case "transition":
+      case "transition": {
+        if (!value) {
+          transitionBlock = { key, entries: [] };
+          break;
+        }
+        const [fwd, back] = splitBack(value);
+        if (fwd) {
+          meta.transition = parseTransition(fwd);
+        }
+        if (back) {
+          meta.transitionBack = parseTransition(back);
+        }
+        break;
+      }
       case "stepTransition":
         if (value) {
           meta[key] = parseTransition(value);
@@ -246,9 +269,12 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
           transitionBlock = { key, entries: [] };
         }
         break;
-      case "duration":
-        meta.duration = parseNumber(value);
+      case "duration": {
+        const [fwd, back] = splitBack(value);
+        meta.duration = parseNumber(fwd);
+        meta.durationBack = back === undefined ? undefined : parseNumber(back);
         break;
+      }
       case "stepDuration":
         meta.stepDuration = parseNumber(value);
         break;
