@@ -8,7 +8,7 @@ const resolve = (s: string) => resolveTransition(parseTransition(s));
 
 test("registry and aliases", () => {
   assert.equal(resolve("crossfade")?.def.name, "crossfade");
-  assert.equal(resolve("fade")?.def.name, "crossfade");
+  assert.equal(resolve("fade")?.def.name, "fade");
   assert.equal(resolve("swipe")?.def.name, "swipe");
   assert.equal(resolve("slide")?.def.name, "swipe");
   assert.equal(resolve("SWIPE")?.def.name, "swipe");
@@ -19,7 +19,7 @@ test("all transitions and aliases resolve", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const expected: Record<string, string> = {
     crossfade: "crossfade",
-    fade: "crossfade",
+    fade: "fade",
     swipe: "swipe",
     slide: "swipe",
     zoom: "zoom",
@@ -56,6 +56,7 @@ test("all transitions and aliases resolve", (t) => {
     "crosszoom",
     "datamosh",
     "distort_fade",
+    "fade",
     "glitch",
     "glitch_slide",
     "jpeg_glitch",

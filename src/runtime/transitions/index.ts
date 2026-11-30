@@ -1,6 +1,6 @@
 import type { Transition } from "../frontmatter.ts";
 import type { TransitionDef, TransitionParams } from "./types.ts";
-import type { TransitionMap } from "./custom.ts";
+import { customTransition, type TransitionMap } from "./custom.ts";
 
 export type { TransitionDef, TransitionParams } from "./types.ts";
 export { customTransition, customTransitions, type TransitionMap } from "./custom.ts";
@@ -54,7 +54,6 @@ export function parseDatamoshArgs(args: string[]): { blockSize: number } {
 
 const REGISTRY = new Map<string, TransitionDef>();
 const ALIASES = new Map<string, string>([
-  ["fade", "crossfade"],
   ["slide", "swipe"],
 ]);
 
@@ -66,6 +65,15 @@ export function registerTransition(def: TransitionDef, aliases: string[] = []): 
 }
 
 registerTransition(preset("crossfade", "Crossfade"));
+// Fade the old slide out fully, then fade the new one in.
+registerTransition(
+  customTransition(
+    "fade",
+    `vec4 transition(vec2 uv, float t) {
+  return t < 0.5 ? readFrom(uv) * (1.0 - 2.0 * t) : readTo(uv) * (2.0 * t - 1.0);
+}`,
+  ) as TransitionDef,
+);
 registerTransition(preset("swipe", "Swipe", (args) => parseDirection(args, "left")));
 registerTransition(preset("zoom", "Zoom"));
 registerTransition(preset("zoom_blur", "ZoomBlur"), ["zoom-blur"]);

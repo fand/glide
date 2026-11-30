@@ -258,7 +258,8 @@ Set them per deck (frontmatter) or per slide (directive). A slide's transition p
 
 | Name | Aliases | Description |
 | --- | --- | --- |
-| `crossfade` | `fade` | Fades the old slide into the new one. |
+| `crossfade` | | Fades the old slide into the new one. |
+| `fade` | | Fades the old slide out fully, then fades the new one in. |
 | `swipe` (default) | `slide` | Slides the new slide in. Arg `left` (default), `right`, `up`, `down` is the way the content moves: `swipe left` moves the old slide out to the left and brings the new one in from the right. |
 | `zoom` | | The old slide shrinks into the center while the new one grows out of it. |
 | `zoom_blur` | `zoom-blur` | Crossfade with a radial blur and RGB split that peaks halfway. |
