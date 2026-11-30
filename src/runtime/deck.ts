@@ -7,6 +7,7 @@ import { attachTransitions, type Transitions } from "./stage.ts";
 import { customTransitions } from "./transitions/custom.ts";
 import { mountScripts, unmountScripts } from "./scripts.ts";
 import { DEFAULT_PRINT_SIZE, type Frontmatter } from "./frontmatter.ts";
+import { changedSteps, formatHash, parseHash, stepCount, stepNumbers } from "./steps.ts";
 
 export const DEFAULT_THEME = "mocha";
 
@@ -59,10 +60,39 @@ export type SwapContext = {
  */
 export type SwapHandler = (ctx: SwapContext) => void | Promise<void>;
 
-export type ChangeDetail = { from: number; to: number; direction: Direction };
+export type ChangeDetail = {
+  from: number;
+  to: number;
+  direction: Direction;
+  /** Steps shown when slide `to` starts: all after `prev()`, else 0 (or the hash's `.S`). */
+  step: number;
+};
+
+export type StepDetail = { slide: number; from: number; to: number; direction: Direction };
+
+export type StepContext = StepDetail & {
+  /** `data-step` elements that show (forward) or hide (back) in this change. */
+  els: HTMLElement[];
+  /**
+   * Show / hide `els` in the DOM. Safe to call more than once. Does nothing
+   * once the slide is unmounted. It follows the deck's step at call time, so a
+   * late call after more steps never shows a step the deck has gone back from.
+   */
+  apply: () => void;
+};
+
+/**
+ * Shows or hides the elements of a step change. The default calls `apply()`
+ * right away. `deck.step` has already changed when this runs.
+ */
+export type StepHandler = (ctx: StepContext) => void | Promise<void>;
 
 export type Deck = ParsedDeck & {
   readonly current: number;
+  /** Steps shown on the current slide (0 = only non-step content). */
+  readonly step: number;
+  /** Step count of the current slide. */
+  readonly steps: number;
   readonly length: number;
   readonly el: HTMLElement;
   readonly stage: HTMLElement;
@@ -72,6 +102,7 @@ export type Deck = ParsedDeck & {
   prev(): void;
   goto(index: number): void;
   setSwapHandler(fn: SwapHandler | null): void;
+  setStepHandler(fn: StepHandler | null): void;
   /**
    * Choose which slides mount outside the GPU stage, as plain DOM above it
    * (used by the transition layer for content it cannot capture).
@@ -98,8 +129,14 @@ function isAbsoluteUrl(s: string): boolean {
   return /^([a-z][\w+.-]*:|\/\/|\/|#)/i.test(s);
 }
 
-/** Resolve relative URLs against `base`, and collect image URLs for preload. */
-function resolveMedia(html: string, base: URL): { html: string; images: string[] } {
+/**
+ * Resolve relative URLs against `base`, collect image URLs for preload, and
+ * the `data-step` values in document order.
+ */
+function resolveMedia(
+  html: string,
+  base: URL,
+): { html: string; images: string[]; steps: (string | null)[] } {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   const images: string[] = [];
@@ -118,7 +155,8 @@ function resolveMedia(html: string, base: URL): { html: string; images: string[]
       }
     }
   }
-  return { html: tpl.innerHTML, images };
+  const steps = [...tpl.content.querySelectorAll("[data-step]")].map((e) => e.getAttribute("data-step"));
+  return { html: tpl.innerHTML, images, steps };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -153,8 +191,8 @@ function fitCode(section: HTMLElement): void {
 const HELP_HTML = `<div class="panel">
 <h2>Keys</h2>
 <dl>
-<dt>→ l Space PageDown</dt><dd>Next slide</dd>
-<dt>← h PageUp</dt><dd>Previous slide</dd>
+<dt>→ l Space PageDown</dt><dd>Next step or slide</dd>
+<dt>← h PageUp</dt><dd>Previous step or slide</dd>
 <dt>Home / End</dt><dd>First / last slide</dd>
 <dt>↓ j / ↑ k</dt><dd>Scroll a tall slide</dd>
 <dt>f</dt><dd>Fullscreen</dd>
@@ -227,9 +265,8 @@ function keyBelongsToTarget(t: HTMLElement, key: string): boolean {
   return false;
 }
 
-function readHash(): number | null {
-  const m = location.hash.match(/^#(\d+)$/);
-  return m ? Number(m[1]) - 1 : null;
+function stepElements(section: HTMLElement): HTMLElement[] {
+  return [...section.querySelectorAll<HTMLElement>("[data-step]")];
 }
 
 /**
@@ -292,6 +329,9 @@ html.glide-print { font-size: ${fontSize}px; }
   a.slides.forEach((s, i) => {
     const page = el("div", { class: "print-page" });
     const section = a.buildSection(i);
+    for (const e of stepElements(section)) {
+      e.setAttribute("data-step-shown", "");
+    }
     const overlay = el("div", { class: `print-overlay theme-${s.theme ?? a.deckTheme}` });
     if (a.meta.header.length > 0) {
       overlay.appendChild(a.buildHeader());
@@ -366,11 +406,15 @@ function runPrint(a: PrintArgs): Deck {
     stage: view.el,
     print: true,
     current: 0,
+    // Print shows every step, but there is no step state to navigate.
+    step: 0,
+    steps: 0,
     length: a.slides.length,
     next: noop,
     prev: noop,
     goto: noop,
     setSwapHandler: noop,
+    setStepHandler: noop,
     setPlainDom: noop,
     domLayer: el("div"),
     destroy() {
@@ -410,6 +454,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       html: left.html,
       htmlRight: right?.html,
       images: [...left.images, ...(right?.images ?? [])],
+      // Left column first, as in the built section.
+      steps: stepCount(stepNumbers([...left.steps, ...(right?.steps ?? [])])),
     };
   });
 
@@ -482,8 +528,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
 
   let current = -1;
+  /** Steps shown on `current`. */
+  let step = 0;
   let mounted: HTMLElement | null = null;
+  let mountedIndex = -1;
   let swap: SwapHandler | null = null;
+  let stepHandler: StepHandler | null = null;
   let plainDom: ((index: number) => boolean) | null = null;
 
   /** The overlay follows the current slide's theme once its swap has finished. */
@@ -492,8 +542,13 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     help.className = overlay.className;
   }
 
+  /** Mount slide `i` with the deck's current `step` shown. */
   function mountSlide(i: number): HTMLElement {
     const section = buildSection(i);
+    const els = stepElements(section);
+    stepNumbers(els.map((e) => e.getAttribute("data-step"))).forEach((n, k) => {
+      els[k].toggleAttribute("data-step-shown", n <= step);
+    });
     if (mounted) {
       unmountScripts(mounted);
     }
@@ -502,6 +557,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     (inDom ? stage : domLayer).replaceChildren();
     domLayer.classList.toggle("active", inDom);
     mounted = section;
+    mountedIndex = i;
     void mountScripts(section).then(() => {
       if (section.isConnected) {
         section.dispatchEvent(new CustomEvent("glide:mount", { bubbles: true }));
@@ -548,19 +604,69 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     }
   }
 
-  function goto(index: number): void {
+  function writeHash(): void {
+    if (useHash) {
+      history.replaceState(null, "", formatHash(current, step));
+    }
+  }
+
+  const stepsOf = (i: number) => rendered[i]?.steps ?? 0;
+
+  /** Show `to` steps on the current slide. */
+  function setStep(to: number): void {
+    const from = step;
+    to = Math.max(0, Math.min(stepsOf(current), Math.trunc(to)));
+    if (to === from) {
+      return;
+    }
+    step = to;
+    writeHash();
+
+    const slide = current;
+    const direction: Direction = to > from ? 1 : -1;
+    // Null while the slide's swap has not mounted it yet; the mount shows `step` then.
+    const section = mountedIndex === slide ? mounted : null;
+    let els: HTMLElement[] = [];
+    let numbers: number[] = [];
+    if (section) {
+      const all = stepElements(section);
+      const allNumbers = stepNumbers(all.map((e) => e.getAttribute("data-step")));
+      const changed = changedSteps(allNumbers, from, to);
+      els = changed.map((k) => all[k]);
+      numbers = changed.map((k) => allNumbers[k]);
+    }
+    const apply = () => {
+      if (section && mounted === section) {
+        els.forEach((e, k) => e.toggleAttribute("data-step-shown", numbers[k] <= step));
+      }
+    };
+    const detail: StepDetail = { slide, from, to, direction };
+    const handler = stepHandler;
+    if (handler && section) {
+      (async () => handler({ ...detail, els, apply }))().catch((e) => {
+        console.error(e);
+        apply();
+      });
+    } else {
+      apply();
+    }
+    (section ?? glide).dispatchEvent(new CustomEvent("glide:step", { detail, bubbles: true }));
+  }
+
+  /** Go to slide `index` with `startStep` steps shown (clamped to its count). */
+  function go(index: number, startStep: number): void {
     if (slides.length === 0) {
       return;
     }
     const to = Math.max(0, Math.min(slides.length - 1, Math.trunc(index)));
     if (to === current) {
+      setStep(startStep);
       return;
     }
     const from = current;
     current = to;
-    if (useHash) {
-      history.replaceState(null, "", `#${to + 1}`);
-    }
+    step = Math.max(0, Math.min(stepsOf(to), Math.trunc(startStep)));
+    writeHash();
 
     if (from < 0) {
       mountSlide(to);
@@ -595,12 +701,27 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       applyOverlayTheme();
     }
 
-    const detail: ChangeDetail = { from, to, direction };
+    const detail: ChangeDetail = { from, to, direction, step };
     glide.dispatchEvent(new CustomEvent("glide:change", { detail, bubbles: true }));
   }
 
-  const next = () => goto(current + 1);
-  const prev = () => goto(current - 1);
+  const goto = (index: number) => go(index, 0);
+
+  function next(): void {
+    if (step < stepsOf(current)) {
+      setStep(step + 1);
+    } else if (current < slides.length - 1) {
+      go(current + 1, 0);
+    }
+  }
+
+  function prev(): void {
+    if (step > 0) {
+      setStep(step - 1);
+    } else if (current > 0) {
+      go(current - 1, Infinity);
+    }
+  }
 
   function toggleHelp(open = help.hidden): void {
     help.className = overlay.className;
@@ -744,9 +865,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
 
   function onHashChange(): void {
-    const i = readHash();
-    if (i !== null) {
-      goto(i);
+    const h = parseHash(location.hash);
+    if (h) {
+      go(h.slide, h.step);
     }
   }
 
@@ -802,7 +923,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     window.addEventListener("hashchange", onHashChange);
   }
 
-  goto((useHash ? readHash() : null) ?? 0);
+  const startAt = useHash ? parseHash(location.hash) : null;
+  go(startAt?.slide ?? 0, startAt?.step ?? 0);
 
   let transitions: Transitions | null = null;
   let destroyed = false;
@@ -817,6 +939,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     get current() {
       return current;
     },
+    get step() {
+      return step;
+    },
+    get steps() {
+      return stepsOf(current);
+    },
     get length() {
       return slides.length;
     },
@@ -825,6 +953,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     goto,
     setSwapHandler(fn) {
       swap = fn;
+    },
+    setStepHandler(fn) {
+      stepHandler = fn;
     },
     setPlainDom(fn) {
       plainDom = fn;

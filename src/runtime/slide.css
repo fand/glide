@@ -294,6 +294,11 @@ body {
   font-size: 0.6rem;
 }
 
+/* `data-step` elements wait for their step. `visibility` keeps the layout still. */
+.slide [data-step]:not([data-step-shown]) {
+  visibility: hidden;
+}
+
 /* Cross-origin iframes are captured blank during transitions; make that black. */
 .slide iframe[data-glide-xo] {
   background: #000;

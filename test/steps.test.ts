@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatHash, parseHash, stepCount, stepNumbers } from "../src/runtime/steps.ts";
+import { changedSteps, formatHash, parseHash, stepCount, stepNumbers } from "../src/runtime/steps.ts";
 
 test("stepNumbers: auto and explicit", () => {
   assert.deepEqual(stepNumbers([]), []);
@@ -36,4 +36,13 @@ test("formatHash round-trips", () => {
     const p = parseHash(h)!;
     assert.equal(formatHash(p.slide, p.step), h);
   }
+});
+
+test("changedSteps", () => {
+  const nums = [1, 2, 2, 3, 1];
+  assert.deepEqual(changedSteps(nums, 0, 1), [0, 4]);
+  assert.deepEqual(changedSteps(nums, 1, 2), [1, 2]);
+  assert.deepEqual(changedSteps(nums, 2, 1), [1, 2]);
+  assert.deepEqual(changedSteps(nums, 3, 0), [0, 1, 2, 3, 4]);
+  assert.deepEqual(changedSteps(nums, 2, 2), []);
 });

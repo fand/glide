@@ -6,6 +6,9 @@ export type {
   SwapContext,
   SwapHandler,
   ChangeDetail,
+  StepContext,
+  StepDetail,
+  StepHandler,
   DeckScript,
 } from "./deck.ts";
 export { parse } from "./parse.ts";

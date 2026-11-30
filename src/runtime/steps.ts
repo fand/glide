@@ -30,3 +30,14 @@ export function parseHash(hash: string): { slide: number; step: number } | null 
 export function formatHash(slide: number, step: number): string {
   return step > 0 ? `#${slide + 1}.${step}` : `#${slide + 1}`;
 }
+
+/** Indices of the elements whose shown state differs between step `from` and step `to`. */
+export function changedSteps(numbers: number[], from: number, to: number): number[] {
+  const out: number[] = [];
+  numbers.forEach((n, k) => {
+    if (n <= from !== n <= to) {
+      out.push(k);
+    }
+  });
+  return out;
+}
