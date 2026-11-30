@@ -144,7 +144,7 @@ test("bad directive values fall back", () => {
 test("two-column split", () => {
   const md = [
     "<!-- layout: two-column -->",
-    "# Left",
+    "Left",
     "```",
     "|||",
     "```",
@@ -155,6 +155,20 @@ test("two-column split", () => {
   assert.match(slides[0].html, /Left/);
   assert.match(slides[0].html, /\|\|\|/);
   assert.match(slides[0].htmlRight ?? "", /Right/);
+});
+
+test("two-column lifts leading headings into a full-width head", () => {
+  const md = ["<!-- layout: two-column -->", "", "# Title", "", "## Sub", "", "left", "|||", "right"].join(
+    "\n",
+  );
+  const { slides } = parse(md);
+  assert.match(slides[0].htmlHead ?? "", /<h1>Title<\/h1>[\s\S]*<h2>Sub<\/h2>/);
+  assert.doesNotMatch(slides[0].html, /Title|Sub/);
+  assert.match(slides[0].html, /left/);
+
+  const noHead = parse("<!-- layout: two-column -->\nleft\n\n# Not head\n|||\nright");
+  assert.equal(noHead.slides[0].htmlHead, undefined);
+  assert.match(noHead.slides[0].html, /Not head/);
 });
 
 test("code highlight and raw html", () => {

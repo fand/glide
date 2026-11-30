@@ -17,6 +17,8 @@ import {
 export type Slide = {
   index: number;
   html: string;
+  /** two-column: leading headings of the left column, shown full width above both columns. */
+  htmlHead?: string;
   htmlRight?: string;
   transition: Transition;
   duration: number;
@@ -156,6 +158,21 @@ export function expandTransition(t: Transition, defs: Record<string, Transition>
   return out;
 }
 
+/** Split leading ATX heading lines (blank lines between are fine) off `src`. */
+export function splitLeadingHeadings(src: string): { head: string; body: string } {
+  const lines = src.split("\n");
+  let end = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (/^#{1,6}(\s|$)/.test(line)) {
+      end = i + 1;
+    } else if (line !== "") {
+      break;
+    }
+  }
+  return { head: lines.slice(0, end).join("\n"), body: lines.slice(end).join("\n") };
+}
+
 function renderMarkdown(src: string): string {
   return marked.parse(src, { async: false }) as string;
 }
@@ -225,7 +242,11 @@ export function parse(md: string): ParsedDeck {
 
     if (slide.layout === "two-column") {
       const [left, ...rest] = splitOutsideFences(src, "|||");
-      slide.html = renderMarkdown(left);
+      const { head, body } = splitLeadingHeadings(left);
+      if (head) {
+        slide.htmlHead = renderMarkdown(head);
+      }
+      slide.html = renderMarkdown(body);
       slide.htmlRight = renderMarkdown(rest.join("\n"));
     } else {
       slide.html = renderMarkdown(src);

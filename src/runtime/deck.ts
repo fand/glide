@@ -448,14 +448,18 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
 
   const rendered = slides.map((s) => {
+    const head = s.htmlHead === undefined ? null : resolveMedia(s.htmlHead, base);
     const left = resolveMedia(s.html, base);
     const right = s.htmlRight === undefined ? null : resolveMedia(s.htmlRight, base);
     return {
+      htmlHead: head?.html,
       html: left.html,
       htmlRight: right?.html,
-      images: [...left.images, ...(right?.images ?? [])],
-      // Left column first, as in the built section.
-      steps: stepCount(stepNumbers([...left.steps, ...(right?.steps ?? [])])),
+      images: [...(head?.images ?? []), ...left.images, ...(right?.images ?? [])],
+      // Head, then left column, as in the built section.
+      steps: stepCount(
+        stepNumbers([...(head?.steps ?? []), ...left.steps, ...(right?.steps ?? [])]),
+      ),
     };
   });
 
@@ -475,6 +479,11 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       const rr = el("div", { class: "col" });
       l.innerHTML = r.html;
       rr.innerHTML = r.htmlRight;
+      if (r.htmlHead !== undefined) {
+        const h = el("div", { class: "col-head" });
+        h.innerHTML = r.htmlHead;
+        section.append(h);
+      }
       section.append(l, rr);
     } else {
       section.innerHTML = r.html;

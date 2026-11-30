@@ -68,8 +68,19 @@ body {
 .slide.layout-two-column {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  grid-template-rows: auto 1fr;
+  gap: 1rem 3rem;
   padding: 2rem 8%;
+}
+
+.slide .col-head {
+  grid-column: 1 / -1;
+}
+
+/* No head: columns take the whole height. */
+.slide.layout-two-column > .col:first-child,
+.slide.layout-two-column > .col:first-child + .col {
+  grid-row: 1 / -1;
 }
 
 .slide .col {
