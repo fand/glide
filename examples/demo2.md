@@ -378,6 +378,22 @@ A [link to glide](https://github.com/fand/glide) opens in this tab.
 
 ---
 
+## Steps
+
+<p class="tests">Tests: <code>data-step</code> on list items (one per click), then an image with <code>data-step-transition="glitch"</code>. Back hides them one by one.</p>
+
+<ul>
+  <li data-step>One</li>
+  <li data-step>Two</li>
+  <li data-step>Three</li>
+</ul>
+
+<img src="glide.png" class="center w-30" data-step data-step-transition="glitch">
+
+<p class="result">Chrome 157+ ✅ · other browsers ✅ steps show without animation · --no-gpu ✅ steps show without animation</p>
+
+---
+
 ## Summary
 
 Everything on the slides works in every browser. Only the look **during a transition** differs.

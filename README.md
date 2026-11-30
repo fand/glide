@@ -109,7 +109,7 @@ header:
 ```
 
 - Slides split on `---` lines (ignored inside code fences).
-- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `theme`, `transition`, `duration` (seconds), `layout`, `css` (extra stylesheet, relative to the md), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
+- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
 - Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->`, `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`. They override the frontmatter.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
 - `|||` splits a `two-column` slide into left and right.
@@ -126,17 +126,58 @@ header:
 
 ### Navigation
 
-- Next: `→` `l` `Space` `PageDown`, or click the right side
-- Prev: `←` `h` `PageUp`, or click the left side
+- Next: `→` `l` `Space` `PageDown`, or click the right side. Shows the next [step](#steps) first, if any.
+- Prev: `←` `h` `PageUp`, or click the left side. Hides the last shown step first, if any.
 - `Home` / `End`
 - Scroll a slide taller than the screen: `↓` `j` / `↑` `k`, or the mouse wheel
-- `#N` in the URL opens slide N
+- `#N` in the URL opens slide N; `#N.S` opens it with S steps shown
 - Touch: swipe left / right to go forward / back; tap the right / left side like a click. A vertical swipe scrolls a tall slide. A touch that moves more than 10 px is not a tap.
 - `f`: fullscreen (`Esc` exits)
 - `?`: show the keys; any key or click closes it
 - `⌘P` / `Ctrl+P`: print all slides, one per page (see [PDF export](#pdf-export)). Works even while a text field has focus.
 - Clicks on links, form controls, `canvas`, `video`, `audio`, `iframe`, `summary`, `label`, elements with `tabindex`, and anything inside `[data-glide-interactive]` do not turn the page, by click, tap or swipe. Neither does a drag (text selection, slider).
 - Keys go to a focused text field, slider or select, and `Space` / `Enter` to a focused button or link. Press `Esc` to give the keys back to the deck. Inside `[data-glide-interactive]`, the deck ignores all keys.
+
+## Steps
+
+Show parts of a slide one by one. Mark them with `data-step` in raw HTML:
+
+```html
+<ul>
+  <li data-step>One</li>
+  <li data-step>Two</li>
+</ul>
+
+<img src="cat.png" data-step data-step-transition="glitch" data-step-duration="0.6">
+```
+
+- `data-step` with no value: the previous step element's number + 1 (document order). The first one is 1.
+- `data-step="N"` (a positive integer): that step. Elements with the same number show together. Other values count as no value.
+- Hidden elements use `visibility: hidden`, so the layout does not move.
+- `data-step-transition`: same syntax as `<!-- transition: NAME ARGS -->`. `data-step-duration`: seconds. With several elements in one step, the first one (document order) with the attribute wins.
+- Deck defaults in the frontmatter: `stepTransition` (default `crossfade`, also as a [params block](#transition-params) or a `transitionDefs` name) and `stepDuration` (default `0.3`).
+- The transition runs only over the boxes of the elements that change. Anything that overlaps those boxes gets the effect too.
+- `datamosh`, `jpeg_glitch` and `pixelsort` can't run on part of a slide; they fall back to `crossfade` with a warning.
+
+Markdown inside an HTML block needs a blank line after the opening tag and before the closing tag (CommonMark):
+
+```md
+<div data-step>
+
+- **Markdown** works here
+
+</div>
+```
+
+Navigation:
+
+- Next shows the next step, then goes to the next slide. Prev hides the last shown step, then goes to the previous slide with all its steps shown.
+- `Home` / `End`, `goto(i)` and `#N` open a slide at step 0. `#N.S` opens slide N with S steps shown; the hash follows every step.
+- Print (`?print`, `⌘P`, `glide pdf`) shows all steps.
+
+Steps show at once, with no animation, without HTML-in-Canvas, on `gpu: false` and parked slides (see [What the GPU stage can show](#what-the-gpu-stage-can-show)), with `--no-gpu`, and with reduced motion.
+
+From script: `deck.step` is the number of steps shown on the current slide, `deck.steps` its step count. The section fires `glide:step` (bubbles) with `detail = { slide, from, to, direction }`. `glide:change` detail also has `step`, the steps shown when the new slide starts.
 
 ## Interactive slides
 
