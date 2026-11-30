@@ -1,7 +1,8 @@
 import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
 import type { Deck, StepContext } from "./deck.ts";
 import { staticClone } from "./clone.ts";
-import { parseNumber, parseTransition, type Transition } from "./frontmatter.ts";
+import { parseTransition, type Transition } from "./frontmatter.ts";
+import { parseStep } from "./steps.ts";
 import { expandTransition } from "./parse.ts";
 import { resolveTransition, type ResolvedTransition, type TransitionMap } from "./transitions/index.ts";
 import { Region, regionRects, type ShaderClass } from "./transitions/region.ts";
@@ -117,17 +118,15 @@ async function loadClass(resolved: ResolvedTransition): Promise<TransitionClass<
 const stepWarned = new Set<string>();
 
 /**
- * The transition for a step: the first changing element's `data-step-transition`,
- * else the deck's `stepTransition`. Duration: `data-step-duration`, then the
- * transition's own, then the deck's `stepDuration`.
+ * The transition for a step: the first changing element whose `data-step`
+ * names one, else the deck's `stepTransition`. Duration: the first `Ds` in
+ * `data-step`, then the transition's own, then the deck's `stepDuration`.
  */
 function stepTransition(deck: Deck, els: HTMLElement[]): { t: Transition; duration: number } {
-  // An empty attribute counts as unset.
-  const attr = (name: string) => els.map((e) => e.getAttribute(name)?.trim()).find((v) => v);
-  const name = attr("data-step-transition");
+  const values = els.map((e) => parseStep(e.getAttribute("data-step")));
+  const name = values.find((v) => v.transition)?.transition;
   const t = name ? expandTransition(parseTransition(name), deck.meta.transitionDefs) : deck.stepDefaults.transition;
-  const d = attr("data-step-duration");
-  const duration = (d ? parseNumber(d) : undefined) ?? t.duration ?? deck.stepDefaults.duration;
+  const duration = values.find((v) => v.duration !== undefined)?.duration ?? t.duration ?? deck.stepDefaults.duration;
   return { t, duration };
 }
 

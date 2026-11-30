@@ -39,7 +39,7 @@ export type StepDefaults = {
   /** `stepTransition`, with `transitionDefs` names expanded. */
   transition: Transition;
   /**
-   * `stepDuration` or the default. An element's `data-step-duration` and the
+   * `stepDuration` or the default. A duration in an element's `data-step` and the
    * transition's own `duration` beat it, as with slides.
    */
   duration: number;

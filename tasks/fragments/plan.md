@@ -33,15 +33,15 @@ Only an HTML attribute. No markdown sugar for now.
 
 ```html
 <div data-step>...</div>
-<img src="a.png" data-step="2" data-step-transition="glitch">
+<img src="a.png" data-step="2 glitch 0.6s">
 ```
 
-- `data-step`: the element is hidden until its step.
-  - Empty: step = previous step element's step + 1 (document order). First one is 1.
-  - A positive integer: that step. Same number = shown together.
-- `data-step-transition`: same syntax as `<!-- transition: NAME ARGS -->`. With several elements in one step,
-  the first one (document order) with this attribute wins.
-- `data-step-duration`: seconds.
+- `data-step="[N] [NAME ARGS...] [Ds]"`: the element is hidden until its step.
+  - `N` (first token, all digits, > 0): that step. Same number = shown together.
+    Without it: previous step element's step + 1 (document order). First one is 1. `0` = auto.
+  - `Ds` (last token like `0.6s`): duration in seconds.
+  - Tokens left over: the transition, same syntax as `<!-- transition: NAME ARGS -->`.
+  - With several elements in one step, the first one (document order) that sets each wins.
 - Front-matter defaults: `stepTransition` (default `crossfade`), `stepDuration` (default `0.3`).
 - Hidden = `visibility: hidden`, so the layout does not move.
 - Markdown inside an HTML block needs blank lines around it (CommonMark). Note this in the README.
@@ -103,6 +103,8 @@ Rendering:
 - A step pressed mid-swap, before the new slide mounts, only changes state; the mount shows it without animation.
 - `regionRects` grows a list item's rect to the left (1.5em) so an outside marker changes with the text.
 - Steps also run on an unwrapped stage; the first run wraps it, like the swap handler.
+- Transition and duration go in the `data-step` value (`data-step="2 glitch 0.6s"`) instead of
+  separate `data-step-transition` / `data-step-duration` attributes.
 
 ## Later
 

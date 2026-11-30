@@ -148,13 +148,14 @@ Show parts of a slide one by one. Mark them with `data-step` in raw HTML:
   <li data-step>Two</li>
 </ul>
 
-<img src="cat.png" data-step data-step-transition="glitch" data-step-duration="0.6">
+<img src="cat.png" data-step="glitch 0.6s">
 ```
 
-- `data-step` with no value: the previous step element's number + 1 (document order). The first one is 1.
-- `data-step="N"` (a positive integer): that step. Elements with the same number show together. Other values count as no value.
+The value is `[N] [NAME ARGS...] [Ds]`, all parts optional: `data-step`, `data-step="3"`, `data-step="glitch"`, `data-step="2 swipe up"`, `data-step="2 tile hex 8 0.4s"`, `data-step="0.5s"`.
+
+- `N` (a positive integer): the step number. Elements with the same number show together. Without it: the previous step element's number + 1 (document order); the first one is 1.
+- `NAME ARGS`: the transition, same syntax as `<!-- transition: NAME ARGS -->`. `Ds`: the duration in seconds (`0.6s`, `.5s`, `1s`). With several elements in one step, the first one (document order) that sets each wins.
 - Hidden elements use `visibility: hidden`, so the layout does not move.
-- `data-step-transition`: same syntax as `<!-- transition: NAME ARGS -->`. `data-step-duration`: seconds. With several elements in one step, the first one (document order) with the attribute wins.
 - Deck defaults in the frontmatter: `stepTransition` (default `crossfade`, also as a [params block](#transition-params) or a `transitionDefs` name) and `stepDuration` (default `0.3`).
 - The transition runs only over the boxes of the elements that change. Anything that overlaps those boxes gets the effect too.
 - `datamosh`, `jpeg_glitch` and `pixelsort` can't run on part of a slide; they fall back to `crossfade` with a warning.

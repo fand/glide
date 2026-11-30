@@ -1,13 +1,39 @@
+export type StepValue = { step?: number; transition?: string; duration?: number };
+
 /**
- * Step numbers for `data-step` values in document order.
- * A positive integer is that step. Anything else (empty, `abc`, `0`, `-1`,
- * `1.5`) is auto: the previous element's step + 1, or 1 for the first.
+ * Parse a `data-step` value: `[N] [NAME ARGS...] [Ds]`, e.g. `2 swipe up 0.4s`.
+ * - First token, if all digits: the step number. `0` means auto (the token is dropped).
+ * - Last token like `0.6s`, `.5s`, `1s`: duration in seconds.
+ * - Tokens left over: the transition, same syntax as `<!-- transition: -->`.
+ */
+export function parseStep(value: string | null): StepValue {
+  const tokens = (value ?? "").trim().split(/\s+/).filter((t) => t !== "");
+  const out: StepValue = {};
+  if (tokens.length > 0 && /^\d+$/.test(tokens[0])) {
+    const n = Number(tokens.shift());
+    if (n > 0) {
+      out.step = n;
+    }
+  }
+  const last = tokens.at(-1);
+  if (last !== undefined && /^\d*\.?\d+s$/.test(last)) {
+    out.duration = Number(last.slice(0, -1));
+    tokens.pop();
+  }
+  if (tokens.length > 0) {
+    out.transition = tokens.join(" ");
+  }
+  return out;
+}
+
+/**
+ * Step numbers for `data-step` values in document order. A value without a
+ * step number is auto: the previous element's step + 1, or 1 for the first.
  */
 export function stepNumbers(values: (string | null)[]): number[] {
   let prev = 0;
   return values.map((v) => {
-    const t = v?.trim() ?? "";
-    prev = /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : prev + 1;
+    prev = parseStep(v).step ?? prev + 1;
     return prev;
   });
 }

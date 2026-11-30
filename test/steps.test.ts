@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changedSteps, formatHash, parseHash, stepCount, stepNumbers } from "../src/runtime/steps.ts";
+import { changedSteps, formatHash, parseHash, parseStep, stepCount, stepNumbers } from "../src/runtime/steps.ts";
 
 test("stepNumbers: auto and explicit", () => {
   assert.deepEqual(stepNumbers([]), []);
@@ -9,8 +9,35 @@ test("stepNumbers: auto and explicit", () => {
   assert.deepEqual(stepNumbers([" 2 ", ""]), [2, 3]);
 });
 
-test("stepNumbers: invalid values count as auto", () => {
-  assert.deepEqual(stepNumbers(["abc", "0", "-1", "1.5", "2e0"]), [1, 2, 3, 4, 5]);
+test("stepNumbers: values without a step number count as auto", () => {
+  assert.deepEqual(stepNumbers(["abc", "0", "-1", "1.5", "2e0", "glitch 0.6s"]), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(stepNumbers(["2 swipe up", "", "0.5s", "2 tile hex 8 0.4s"]), [2, 3, 4, 2]);
+});
+
+test("parseStep", () => {
+  assert.deepEqual(parseStep(null), {});
+  assert.deepEqual(parseStep(""), {});
+  assert.deepEqual(parseStep("   "), {});
+  assert.deepEqual(parseStep("3"), { step: 3 });
+  assert.deepEqual(parseStep("glitch"), { transition: "glitch" });
+  assert.deepEqual(parseStep("2 swipe up"), { step: 2, transition: "swipe up" });
+  assert.deepEqual(parseStep("glitch 0.6s"), { transition: "glitch", duration: 0.6 });
+  assert.deepEqual(parseStep(" 2  tile hex 8   0.4s "), { step: 2, transition: "tile hex 8", duration: 0.4 });
+  assert.deepEqual(parseStep("0.5s"), { duration: 0.5 });
+  assert.deepEqual(parseStep(".5s"), { duration: 0.5 });
+  assert.deepEqual(parseStep("1s"), { duration: 1 });
+  assert.deepEqual(parseStep("2 1s"), { step: 2, duration: 1 });
+});
+
+test("parseStep edges", () => {
+  // `0` takes the number slot but means auto.
+  assert.deepEqual(parseStep("0"), {});
+  assert.deepEqual(parseStep("0 glitch"), { transition: "glitch" });
+  assert.deepEqual(parseStep("abc"), { transition: "abc" });
+  assert.deepEqual(parseStep("1.5"), { transition: "1.5" });
+  assert.deepEqual(parseStep("-1"), { transition: "-1" });
+  assert.deepEqual(parseStep("glitch 0.6"), { transition: "glitch 0.6" });
+  assert.deepEqual(parseStep("glitch s"), { transition: "glitch s" });
 });
 
 test("stepCount", () => {
