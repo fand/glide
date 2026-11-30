@@ -309,3 +309,21 @@ test("bad stepDuration is ignored", () => {
   assert.equal(meta.stepDuration, undefined);
   assert.equal(stepDefaults.duration, 0.3);
 });
+
+test("markdown links: external ones open in a new tab", () => {
+  const { slides } = parse(
+    "[a](https://example.com) [b](./b.html) [c](/c) [d](#3) <https://e.com> [f](mailto:x@y.z)",
+  );
+  const html = slides[0].html;
+  assert.match(html, /<a target="_blank" rel="noopener" href="https:\/\/example.com">a<\/a>/);
+  assert.match(html, /<a href=".\/b.html">b<\/a>/);
+  assert.match(html, /<a href="\/c">c<\/a>/);
+  assert.match(html, /<a href="#3">d<\/a>/);
+  assert.match(html, /<a target="_blank" rel="noopener" href="https:\/\/e.com">/);
+  assert.match(html, /<a target="_blank" rel="noopener" href="mailto:x@y.z">f<\/a>/);
+});
+
+test("raw HTML links keep their own target", () => {
+  const { slides } = parse('<a href="https://example.com">x</a>');
+  assert.doesNotMatch(slides[0].html, /_blank/);
+});

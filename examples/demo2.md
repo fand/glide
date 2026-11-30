@@ -295,7 +295,7 @@ The content works everywhere; the notes say how it looks during a transition.
 <p>Hidden text, shown after the toggle.</p>
 </details>
 
-A [link to glide](https://github.com/fand/glide) opens in this tab.
+A [link to glide](https://github.com/fand/glide) opens in a new tab; <a href="https://github.com/fand/glide" target="_self">this one</a> opens in this tab.
 
 <p id="selectable">Drag across this sentence to select it.</p>
 

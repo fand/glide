@@ -1,4 +1,4 @@
-import { Marked } from "marked";
+import { Marked, Renderer } from "marked";
 import hljs from "highlight.js/lib/common";
 import {
   DEFAULT_DURATION,
@@ -59,8 +59,20 @@ const marked = new Marked({
           : hljs.highlight(text, { language }).value;
       return `<pre><code class="hljs language-${language}">${html}</code></pre>\n`;
     },
+    // Like Slidev: links that do not start with `.`, `/` or `#` open in a new tab.
+    link(token) {
+      const html = Renderer.prototype.link.call(this, token);
+      return isExternalHref(token.href) && html.startsWith("<a ")
+        ? `<a target="_blank" rel="noopener" ${html.slice(3)}`
+        : html;
+    },
   },
 });
+
+/** True for hrefs that leave the deck: anything not starting with `.`, `/` or `#`. */
+export function isExternalHref(href: string): boolean {
+  return href !== "" && !"./#".includes(href[0]);
+}
 
 function escapeHtml(s: string): string {
   return s
