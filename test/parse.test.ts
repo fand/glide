@@ -271,3 +271,41 @@ test("script frontmatter: scalar and list", () => {
   assert.equal(meta.title, "T");
   assert.deepEqual(meta.data, {});
 });
+
+test("step defaults", () => {
+  const { meta, stepDefaults } = parse("# A\n");
+  assert.equal(meta.stepTransition, undefined);
+  assert.equal(meta.stepDuration, undefined);
+  assert.deepEqual(stepDefaults, { transition: { name: "crossfade", args: [] }, duration: 0.3 });
+});
+
+test("stepTransition / stepDuration in frontmatter", () => {
+  const { meta, stepDefaults } = parse(
+    ["---", "stepTransition: glitch 2", "stepDuration: 0.8", "transition: zoom", "---", "# A"].join("\n"),
+  );
+  assert.deepEqual(meta.stepTransition, { name: "glitch", args: ["2"] });
+  assert.equal(meta.stepDuration, 0.8);
+  assert.deepEqual(meta.transition, { name: "zoom", args: [] });
+  assert.deepEqual(stepDefaults, { transition: { name: "glitch", args: ["2"] }, duration: 0.8 });
+});
+
+test("stepTransition block and transitionDefs name", () => {
+  const block = parse(
+    ["---", "stepTransition:", "  type: swipe", "  direction: up", "  duration: 1", "transition: zoom", "---", "# A"].join("\n"),
+  );
+  assert.deepEqual(block.meta.stepTransition, { name: "swipe", args: [], params: { direction: "up" }, duration: 1 });
+  assert.deepEqual(block.meta.transition, { name: "zoom", args: [] });
+  // The transition's own duration stays on it; stepDuration falls back to the default.
+  assert.equal(block.stepDefaults.duration, 0.3);
+
+  const named = parse(
+    ["---", "transitionDefs:", "  melt:", "    type: pixelsort", "    direction: right", "stepTransition: melt", "---", "# A"].join("\n"),
+  );
+  assert.deepEqual(named.stepDefaults.transition, { name: "pixelsort", args: [], params: { direction: "right" } });
+});
+
+test("bad stepDuration is ignored", () => {
+  const { meta, stepDefaults } = parse("---\nstepDuration: abc\n---\n# A");
+  assert.equal(meta.stepDuration, undefined);
+  assert.equal(stepDefaults.duration, 0.3);
+});

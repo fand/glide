@@ -1,5 +1,5 @@
 import { isHicCanvas } from "@vfx-js/core";
-import { parse, type ParsedDeck, type Slide } from "./parse.ts";
+import { parse, type ParsedDeck, type Slide, type StepDefaults } from "./parse.ts";
 import slideCss from "./slide.css?inline";
 import themesCss from "./themes.css?inline";
 import hljsCss from "highlight.js/styles/github-dark.css?inline";
@@ -253,6 +253,7 @@ function fitPage(section: HTMLElement, w: number, h: number): void {
 type PrintArgs = {
   meta: Frontmatter;
   slides: Slide[];
+  stepDefaults: StepDefaults;
   root: HTMLElement;
   deckTheme: string;
   cssLink: HTMLLinkElement | null;
@@ -360,6 +361,7 @@ function runPrint(a: PrintArgs): Deck {
   return {
     meta: a.meta,
     slides: a.slides,
+    stepDefaults: a.stepDefaults,
     el: view.el,
     stage: view.el,
     print: true,
@@ -381,7 +383,7 @@ function runPrint(a: PrintArgs): Deck {
 }
 
 export function run(md: string, opts: RunOpts = {}): Deck {
-  const { meta, slides } = parse(md);
+  const { meta, slides, stepDefaults } = parse(md);
   const root = opts.root ?? document.body;
   const base = new URL(opts.baseUrl ?? "./", document.baseURI);
   const useHash = opts.hash ?? true;
@@ -446,7 +448,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     return header;
   }
 
-  const printArgs: PrintArgs = { meta, slides, root, deckTheme, cssLink, buildSection, buildHeader };
+  const printArgs: PrintArgs = { meta, slides, stepDefaults, root, deckTheme, cssLink, buildSection, buildHeader };
   const print = opts.print ?? new URLSearchParams(location.search).has("print");
   if (print) {
     return withScripts(runPrint(printArgs), meta.scripts, base);
@@ -808,6 +810,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   const deck: Deck = {
     meta,
     slides,
+    stepDefaults,
     el: glide,
     stage,
     print: false,

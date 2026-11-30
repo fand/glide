@@ -24,6 +24,10 @@ export type Frontmatter = {
   theme?: string;
   transition?: Transition;
   duration?: number;
+  /** Transition for `data-step` elements. Same syntax as `transition`. */
+  stepTransition?: Transition;
+  /** Seconds, for `data-step` elements. */
+  stepDuration?: number;
   layout?: Layout;
   header: HeaderItem[];
   css?: string;
@@ -40,6 +44,8 @@ export type Frontmatter = {
 
 export const DEFAULT_TRANSITION = "swipe";
 export const DEFAULT_DURATION = 0.5;
+export const DEFAULT_STEP_TRANSITION = "crossfade";
+export const DEFAULT_STEP_DURATION = 0.3;
 export const DEFAULT_PRINT_SIZE: PrintSize = { width: 1280, height: 720 };
 
 const LAYOUTS: Layout[] = ["normal", "center", "two-column"];
@@ -123,8 +129,8 @@ const indentOf = (line: string) => line.length - line.trimStart().length;
 
 /**
  * Split a leading `---` block off the input. Supports flat `key: value`, the
- * `header:` list, and nested `key: value` blocks under `transition:` and
- * `transitionDefs:`.
+ * `header:` list, and nested `key: value` blocks under `transition:`,
+ * `stepTransition:` and `transitionDefs:`.
  */
 export function parseFrontmatter(md: string): { meta: Frontmatter; body: string } {
   const meta: Frontmatter = { header: [], scripts: [], shaderFiles: {}, transitionDefs: {}, data: {} };
@@ -136,8 +142,14 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
 
   let inHeader = false;
   let inScripts = false;
-  // Lines of the `transition:` block.
-  let transitionBlock: [string, string][] | null = null;
+  // Lines of the `transition:` or `stepTransition:` block.
+  let transitionBlock: { key: "transition" | "stepTransition"; entries: [string, string][] } | null = null;
+  const endTransitionBlock = () => {
+    if (transitionBlock) {
+      meta[transitionBlock.key] = parseTransitionBlock(transitionBlock.entries);
+      transitionBlock = null;
+    }
+  };
   // Inside `transitionDefs:`: the indent of its entries, and the def being read.
   let defsIndent: number | null = null;
   let inDefs = false;
@@ -162,11 +174,10 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
     const nested = indent > 0 ? t.match(/^([\w-]+)\s*:\s*(.*)$/) : null;
     if (transitionBlock) {
       if (nested) {
-        transitionBlock.push([nested[1], nested[2].trim()]);
+        transitionBlock.entries.push([nested[1], nested[2].trim()]);
         continue;
       }
-      meta.transition = parseTransitionBlock(transitionBlock);
-      transitionBlock = null;
+      endTransitionBlock();
     }
     if (inDefs) {
       if (nested) {
@@ -228,14 +239,18 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
         meta.theme = value || undefined;
         break;
       case "transition":
+      case "stepTransition":
         if (value) {
-          meta.transition = parseTransition(value);
+          meta[key] = parseTransition(value);
         } else {
-          transitionBlock = [];
+          transitionBlock = { key, entries: [] };
         }
         break;
       case "duration":
         meta.duration = parseNumber(value);
+        break;
+      case "stepDuration":
+        meta.stepDuration = parseNumber(value);
         break;
       case "layout":
         meta.layout = parseLayout(value);
@@ -277,9 +292,7 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
     }
   }
 
-  if (transitionBlock) {
-    meta.transition = parseTransitionBlock(transitionBlock);
-  }
+  endTransitionBlock();
   endDef();
   return { meta, body: src.slice(m[0].length) };
 }

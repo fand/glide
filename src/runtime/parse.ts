@@ -2,6 +2,8 @@ import { Marked } from "marked";
 import hljs from "highlight.js/lib/common";
 import {
   DEFAULT_DURATION,
+  DEFAULT_STEP_DURATION,
+  DEFAULT_STEP_TRANSITION,
   DEFAULT_TRANSITION,
   parseFrontmatter,
   parseLayout,
@@ -32,7 +34,18 @@ export type Slide = {
   data: Record<string, string | true>;
 };
 
-export type ParsedDeck = { meta: Frontmatter; slides: Slide[] };
+/** Deck-wide defaults for `data-step` elements. */
+export type StepDefaults = {
+  /** `stepTransition`, with `transitionDefs` names expanded. */
+  transition: Transition;
+  /**
+   * `stepDuration` or the default. An element's `data-step-duration` and the
+   * transition's own `duration` beat it, as with slides.
+   */
+  duration: number;
+};
+
+export type ParsedDeck = { meta: Frontmatter; slides: Slide[]; stepDefaults: StepDefaults };
 
 const marked = new Marked({
   gfm: true,
@@ -208,5 +221,13 @@ export function parse(md: string): ParsedDeck {
     slides.push(slide);
   }
 
-  return { meta, slides };
+  const stepDefaults: StepDefaults = {
+    transition: expandTransition(
+      meta.stepTransition ?? { name: DEFAULT_STEP_TRANSITION, args: [] },
+      meta.transitionDefs,
+    ),
+    duration: meta.stepDuration ?? DEFAULT_STEP_DURATION,
+  };
+
+  return { meta, slides, stepDefaults };
 }

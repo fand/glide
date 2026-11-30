@@ -9,8 +9,14 @@ export type {
   DeckScript,
 } from "./deck.ts";
 export { parse } from "./parse.ts";
-export type { ParsedDeck, Slide } from "./parse.ts";
-export { DEFAULT_TRANSITION, DEFAULT_DURATION, DEFAULT_PRINT_SIZE } from "./frontmatter.ts";
+export type { ParsedDeck, Slide, StepDefaults } from "./parse.ts";
+export {
+  DEFAULT_TRANSITION,
+  DEFAULT_DURATION,
+  DEFAULT_STEP_TRANSITION,
+  DEFAULT_STEP_DURATION,
+  DEFAULT_PRINT_SIZE,
+} from "./frontmatter.ts";
 export type {
   Frontmatter,
   HeaderItem,
