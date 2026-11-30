@@ -1,14 +1,24 @@
 import type { TransitionClass } from "@vfx-js/core";
-import type { TransitionDef } from "./types.ts";
+import type { TransitionDef, TransitionParams } from "./types.ts";
 
 export type TransitionMap = Map<string, TransitionDef>;
 
-/** A `ShaderTransition` class for a user shader body. */
-async function shaderClass(name: string, frag: string): Promise<TransitionClass<any>> {
+/** Uniforms for one frame, made from the transition's params. */
+export type UniformsFn = (params: TransitionParams) => Record<string, unknown>;
+
+/** A `ShaderTransition` class for a shader body. */
+export async function shaderClass(
+  name: string,
+  frag: string,
+  uniforms?: UniformsFn,
+): Promise<TransitionClass<any>> {
   const { ShaderTransition } = await import("@vfx-js/core");
-  return class extends ShaderTransition {
+  return class extends ShaderTransition<TransitionParams> {
     readonly name = name;
     readonly frag = frag;
+    uniforms() {
+      return (uniforms?.(this.params) ?? {}) as never;
+    }
   };
 }
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveTransition, transitionNames } from "../src/runtime/transitions/index.ts";
 import { parseTransition } from "../src/runtime/frontmatter.ts";
-import { parseDatamoshArgs, parseDirection, parseTileArgs } from "../src/runtime/transitions/index.ts";
+import { parseDatamoshArgs, parseDirection, parseZoomInArgs, parseTileArgs } from "../src/runtime/transitions/index.ts";
 
 const resolve = (s: string) => resolveTransition(parseTransition(s));
 
@@ -25,6 +25,8 @@ test("all transitions and aliases resolve", (t) => {
     zoom: "zoom",
     zoom_blur: "zoom_blur",
     "zoom-blur": "zoom_blur",
+    zoom_in: "zoom_in",
+    "zoom-in": "zoom_in",
     crosszoom: "crosszoom",
     "cross-zoom": "crosszoom",
     cross_zoom: "crosszoom",
@@ -69,6 +71,7 @@ test("all transitions and aliases resolve", (t) => {
     "tile",
     "zoom",
     "zoom_blur",
+    "zoom_in",
   ]);
   assert.equal(warn.mock.callCount(), 0);
 });
@@ -119,4 +122,18 @@ test("arg parsers", () => {
     direction: "center",
     count: 12,
   });
+});
+
+test("zoom_in center args", () => {
+  assert.equal(parseZoomInArgs([]), undefined);
+  assert.deepEqual(parseZoomInArgs(["0.2", "0.8"]), { x: 0.2, y: 0.8 });
+  assert.deepEqual(parseZoomInArgs(["0.3"]), { x: 0.3, y: 0.3 });
+  assert.deepEqual(parseZoomInArgs(["top", "left"]), { x: 0, y: 0 });
+  assert.deepEqual(parseZoomInArgs(["bottom-right"]), { x: 1, y: 1 });
+  assert.deepEqual(parseZoomInArgs(["right"]), { x: 1 });
+  assert.deepEqual(parseZoomInArgs(["mirror", "top"]), { mirror: true, y: 0 });
+  // Params by name win over words.
+  assert.deepEqual(resolve("zoom_in top")!.params, { y: 0 });
+  const t = { ...parseTransition("zoom_in top left"), params: { y: 0.25 } };
+  assert.deepEqual(resolveTransition(t)!.params, { x: 0, y: 0.25 });
 });

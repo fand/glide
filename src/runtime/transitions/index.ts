@@ -1,6 +1,7 @@
 import type { Transition } from "../frontmatter.ts";
 import type { TransitionDef, TransitionParams } from "./types.ts";
-import { customTransition, type TransitionMap } from "./custom.ts";
+import { shaderClass, type TransitionMap, type UniformsFn } from "./custom.ts";
+import { FADE, ZOOM_IN } from "./shaders.ts";
 
 export type { TransitionDef, TransitionParams } from "./types.ts";
 export { customTransition, customTransitions, type TransitionMap } from "./custom.ts";
@@ -17,6 +18,20 @@ function preset(
     name,
     load: async () => (await import("@vfx-js/transitions"))[key] as never,
     parseArgs,
+  };
+}
+
+/** One of glide's own shaders (`shaders.ts`). */
+function shader(
+  name: string,
+  frag: string,
+  opts: { parseArgs?: TransitionDef["parseArgs"]; uniforms?: UniformsFn } = {},
+): TransitionDef {
+  let cls: ReturnType<typeof shaderClass> | null = null;
+  return {
+    name,
+    load: () => (cls ??= shaderClass(name, frag, opts.uniforms)),
+    parseArgs: opts.parseArgs,
   };
 }
 
@@ -47,6 +62,58 @@ export function parseTileArgs(args: string[]): TransitionParams | undefined {
   return Object.keys(params).length > 0 ? params : undefined;
 }
 
+const POSITIONS: Record<string, { x?: number; y?: number }> = {
+  left: { x: 0 },
+  right: { x: 1 },
+  top: { y: 0 },
+  bottom: { y: 1 },
+  center: { x: 0.5, y: 0.5 },
+};
+
+/**
+ * `zoom_in` args: center `x y` as numbers in 0–1 from the top left, or words
+ * `left`, `right`, `top`, `bottom`, `center` (also `top-left`, ...); `mirror`.
+ */
+export function parseZoomInArgs(args: string[]): TransitionParams | undefined {
+  const params: TransitionParams = {};
+  const nums: number[] = [];
+  for (const a of args) {
+    const n = Number(a);
+    if (a !== "" && Number.isFinite(n)) {
+      nums.push(n);
+      continue;
+    }
+    if (a === "mirror") {
+      params.mirror = true;
+      continue;
+    }
+    for (const w of a.split("-")) {
+      Object.assign(params, POSITIONS[w]);
+    }
+  }
+  if (nums.length > 0) {
+    params.x = nums[0];
+    params.y = nums[1] ?? nums[0];
+  }
+  return Object.keys(params).length > 0 ? params : undefined;
+}
+
+const num = (v: unknown, fallback: number) =>
+  typeof v === "number" && Number.isFinite(v) ? v : fallback;
+
+/**
+ * `zoom_in` uniforms: `x`/`y` (0–1 from the top left) as a uv point with y up,
+ * `zoom`, the scale the old slide reaches (default 3, at least 1),
+ * and `mirror`, which fills the space around the small new slide with its mirror image.
+ */
+function zoomInUniforms(p: TransitionParams) {
+  return {
+    center: [num(p.x, 0.5), 1 - num(p.y, 0.5)],
+    zoom: Math.max(1, num(p.zoom, 3)),
+    mirror: p.mirror === true ? 1 : 0,
+  };
+}
+
 export function parseDatamoshArgs(args: string[]): { blockSize: number } {
   const n = Number(args[0]);
   return { blockSize: Number.isFinite(n) && n >= 2 ? Math.round(n) : 32 };
@@ -65,18 +132,14 @@ export function registerTransition(def: TransitionDef, aliases: string[] = []): 
 }
 
 registerTransition(preset("crossfade", "Crossfade"));
-// Fade the old slide out fully, then fade the new one in.
-registerTransition(
-  customTransition(
-    "fade",
-    `vec4 transition(vec2 uv, float t) {
-  return t < 0.5 ? readFrom(uv) * (1.0 - 2.0 * t) : readTo(uv) * (2.0 * t - 1.0);
-}`,
-  ) as TransitionDef,
-);
+registerTransition(shader("fade", FADE));
 registerTransition(preset("swipe", "Swipe", (args) => parseDirection(args, "left")));
 registerTransition(preset("zoom", "Zoom"));
 registerTransition(preset("zoom_blur", "ZoomBlur"), ["zoom-blur"]);
+registerTransition(
+  shader("zoom_in", ZOOM_IN, { parseArgs: parseZoomInArgs, uniforms: zoomInUniforms }),
+  ["zoom-in"],
+);
 registerTransition(preset("crosszoom", "Crosszoom"), ["cross-zoom", "cross_zoom"]);
 registerTransition(preset("glitch_slide", "GlitchSlide"), ["glitch-slide"]);
 registerTransition(preset("glitch", "Glitch"));

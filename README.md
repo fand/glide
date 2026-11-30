@@ -263,6 +263,7 @@ Set them per deck (frontmatter) or per slide (directive). A slide's transition p
 | `swipe` (default) | `slide` | Slides the new slide in. Arg `left` (default), `right`, `up`, `down` is the way the content moves: `swipe left` moves the old slide out to the left and brings the new one in from the right. |
 | `zoom` | | The old slide shrinks into the center while the new one grows out of it. |
 | `zoom_blur` | `zoom-blur` | Crossfade with a radial blur and RGB split that peaks halfway. |
+| `zoom_in` | `zoom-in` | Both slides zoom in while they crossfade: the old one grows to `zoom`x, the new one grows from 1/`zoom` to 1x. A radial blur with RGB split peaks halfway. Args: zoom center as `x y` in 0–1 from the top left (default `0.5 0.5`), or words `left`, `right`, `top`, `bottom`, `center` (`zoom_in top-left`). Arg `mirror` fills the space around the small new slide with its mirror image instead of the background. Params `x`, `y`, `zoom` (default `3`), `mirror` (default `false`). |
 | `crosszoom` | `cross-zoom` | Crossfade through a zoom blur toward the center that peaks halfway. |
 | `glitch_slide` | `glitch-slide` | Rows slide sideways with RGB split; the slide swaps halfway. |
 | `glitch` | | Jittery RGB-split offsets; the slide swaps halfway. |
