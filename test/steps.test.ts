@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { formatHash, parseHash, stepCount, stepNumbers } from "../src/runtime/steps.ts";
+
+test("stepNumbers: auto and explicit", () => {
+  assert.deepEqual(stepNumbers([]), []);
+  assert.deepEqual(stepNumbers(["", "", ""]), [1, 2, 3]);
+  assert.deepEqual(stepNumbers([null, "3", "", "3", "1", ""]), [1, 3, 4, 3, 1, 2]);
+  assert.deepEqual(stepNumbers([" 2 ", ""]), [2, 3]);
+});
+
+test("stepNumbers: invalid values count as auto", () => {
+  assert.deepEqual(stepNumbers(["abc", "0", "-1", "1.5", "2e0"]), [1, 2, 3, 4, 5]);
+});
+
+test("stepCount", () => {
+  assert.equal(stepCount([]), 0);
+  assert.equal(stepCount([1, 3, 2]), 3);
+});
+
+test("parseHash", () => {
+  assert.deepEqual(parseHash("#3"), { slide: 2, step: 0 });
+  assert.deepEqual(parseHash("#3.2"), { slide: 2, step: 2 });
+  assert.deepEqual(parseHash("#3.0"), { slide: 2, step: 0 });
+  assert.equal(parseHash(""), null);
+  assert.equal(parseHash("#"), null);
+  assert.equal(parseHash("#abc"), null);
+  assert.equal(parseHash("#3."), null);
+  assert.equal(parseHash("#3.2.1"), null);
+});
+
+test("formatHash round-trips", () => {
+  assert.equal(formatHash(2, 0), "#3");
+  assert.equal(formatHash(2, 2), "#3.2");
+  for (const h of ["#1", "#3", "#3.2", "#10.11"]) {
+    const p = parseHash(h)!;
+    assert.equal(formatHash(p.slide, p.step), h);
+  }
+});
