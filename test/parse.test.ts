@@ -277,6 +277,15 @@ test("no | : back is the forward transition in reverse", () => {
   assert.equal(a.durationBack, 2);
 });
 
+test("hide directive", () => {
+  const md = ["<!-- hide -->", "# A", "---", "<!-- hide: true -->", "# B", "---", "<!-- hide: false -->", "# C", "---", "# D"].join(
+    "\n",
+  );
+  const hidden = parse(md).slides.map((s) => s.hidden);
+  assert.deepEqual(hidden, [true, true, false, undefined]);
+  assert.equal(parse(md).slides[0].data.hide, undefined);
+});
+
 test("params by name win over words", (t) => {
   t.mock.method(console, "warn", () => {});
   const r = resolveTransition({ name: "pixelsort", args: ["up"], params: { direction: "left" } });

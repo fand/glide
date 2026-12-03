@@ -36,6 +36,8 @@ export type Slide = {
   live?: boolean;
   /** false: show as plain DOM above the GPU stage (no capture, no transition). Unset = automatic. */
   gpu?: boolean;
+  /** `<!-- hide -->`: ←/→ skip it in the live deck. It stays in print / PDF and `#N` still opens it. */
+  hidden?: boolean;
   /** Section name from `<!-- section: ... -->`. Later slides keep it until the next one. */
   section?: string;
   data: Record<string, string | true>;
@@ -239,6 +241,9 @@ export function parse(md: string): ParsedDeck {
           break;
         case "gpu":
           slide.gpu = value === true || str !== "false";
+          break;
+        case "hide":
+          slide.hidden = value === true || str !== "false";
           break;
         case "no-gpu":
           slide.gpu = false;

@@ -587,8 +587,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     } else {
       glide.dataset.section = name;
     }
-    preload(i + 1);
-    preload(i - 1);
+    preload(nextShown(i, 1));
+    preload(nextShown(i, -1));
     return section;
   }
 
@@ -716,19 +716,42 @@ export function run(md: string, opts: RunOpts = {}): Deck {
 
   const goto = (index: number) => go(index, 0);
 
+  // All hidden: fall back to the first / last slide.
+  const firstShown = () => Math.max(0, nextShown(-1, 1));
+  const lastShown = () => {
+    const i = nextShown(slides.length, -1);
+    return i < 0 ? slides.length - 1 : i;
+  };
+
+  /** The first slide after `i` in `dir` without `<!-- hide -->`, or -1. */
+  function nextShown(i: number, dir: Direction): number {
+    for (let j = i + dir; j >= 0 && j < slides.length; j += dir) {
+      if (!slides[j].hidden) {
+        return j;
+      }
+    }
+    return -1;
+  }
+
   function next(): void {
     if (step < stepsOf(current)) {
       setStep(step + 1);
-    } else if (current < slides.length - 1) {
-      go(current + 1, 0);
+    } else {
+      const to = nextShown(current, 1);
+      if (to >= 0) {
+        go(to, 0);
+      }
     }
   }
 
   function prev(): void {
     if (step > 0) {
       setStep(step - 1);
-    } else if (current > 0) {
-      go(current - 1, Infinity);
+    } else {
+      const to = nextShown(current, -1);
+      if (to >= 0) {
+        go(to, Infinity);
+      }
     }
   }
 
@@ -781,10 +804,10 @@ export function run(md: string, opts: RunOpts = {}): Deck {
         prev();
         break;
       case "Home":
-        goto(0);
+        goto(firstShown());
         break;
       case "End":
-        goto(slides.length - 1);
+        goto(lastShown());
         break;
       case "ArrowDown":
       case "j":
@@ -933,7 +956,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
 
   const startAt = useHash ? parseHash(location.hash) : null;
-  go(startAt?.slide ?? 0, startAt?.step ?? 0);
+  go(startAt?.slide ?? firstShown(), startAt?.step ?? 0);
 
   let transitions: Transitions | null = null;
   let destroyed = false;
