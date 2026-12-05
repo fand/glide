@@ -398,3 +398,13 @@ test("raw HTML links keep their own target", () => {
   const { slides } = parse('<a href="https://example.com">x</a>');
   assert.doesNotMatch(slides[0].html, /_blank/);
 });
+
+test("frontmatter: meta block", async () => {
+  const { parseFrontmatter } = await import("../src/runtime/frontmatter.ts");
+  const { meta } = parseFrontmatter("---\nmeta:\n  description: Hi\n  image: './c.png'\n  url: https://x.dev/\ntheme: latte\n---\n# a\n");
+  assert.equal(meta.description, "Hi");
+  assert.equal(meta.image, "./c.png");
+  assert.equal(meta.theme, "latte");
+  assert.equal(meta.url, "https://x.dev/");
+  assert.deepEqual(meta.data, {});
+});

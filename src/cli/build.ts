@@ -158,7 +158,7 @@ export async function build(opts: BuildOpts): Promise<void> {
   // Frontmatter files (css, scripts): keep the relative path when inside the
   // md's folder, so url() in css and relative imports still work. Otherwise
   // copy to assets/ and rewrite the value.
-  const fmFiles = [meta.css, ...meta.scripts].filter((v): v is string => !!v && isLocal(v));
+  const fmFiles = [meta.css, meta.image, ...meta.scripts].filter((v): v is string => !!v && isLocal(v));
   for (const value of new Set(fmFiles)) {
     const src = toFsPath(baseDir, value);
     const rel = path.relative(baseDir, src);
@@ -176,12 +176,17 @@ export async function build(opts: BuildOpts): Promise<void> {
   }
 
   const title = meta.title ?? path.basename(mdPath, ".md");
+  // Re-read: copying may have rewritten the image path.
+  const { meta: head } = parseFrontmatter(md);
   await fs.promises.writeFile(
     path.join(outDir, "index.html"),
     renderHtml({
       md,
       title,
       lang: meta.lang,
+      description: head.description,
+      image: head.image,
+      url: head.url,
       theme: opts.theme,
       transitions: opts.transitions,
       shaders: await loadShaders(mdPath, md),

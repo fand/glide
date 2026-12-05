@@ -21,6 +21,12 @@ export type Frontmatter = {
   title?: string;
   /** HTML `lang`, e.g. `ja`. */
   lang?: string;
+  /** From the `meta:` block: `<meta name="description">` and `og:description`. */
+  description?: string;
+  /** From the `meta:` block: `og:image` / `twitter:image`. Relative paths resolve against `url`. */
+  image?: string;
+  /** From the `meta:` block: public URL of the deck, for `og:url` and absolute `og:image`. */
+  url?: string;
   theme?: string;
   transition?: Transition;
   duration?: number;
@@ -140,7 +146,7 @@ const indentOf = (line: string) => line.length - line.trimStart().length;
 /**
  * Split a leading `---` block off the input. Supports flat `key: value`, the
  * `header:` list, and nested `key: value` blocks under `transition:`,
- * `stepTransition:` and `transitionDefs:`.
+ * `stepTransition:`, `transitionDefs:` and `meta:`.
  */
 export function parseFrontmatter(md: string): { meta: Frontmatter; body: string } {
   const meta: Frontmatter = { header: [], scripts: [], shaderFiles: {}, transitionDefs: {}, data: {} };
@@ -152,6 +158,7 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
 
   let inHeader = false;
   let inScripts = false;
+  let inMeta = false;
   // Lines of the `transition:` or `stepTransition:` block.
   let transitionBlock: { key: "transition" | "stepTransition"; entries: [string, string][] } | null = null;
   const endTransitionBlock = () => {
@@ -188,6 +195,18 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
         continue;
       }
       endTransitionBlock();
+    }
+    if (inMeta) {
+      if (nested) {
+        const v = unquote(nested[2].trim()) || undefined;
+        if (nested[1] === "description" || nested[1] === "image" || nested[1] === "url") {
+          meta[nested[1]] = v;
+        } else {
+          console.warn(`glide: unknown meta key "${nested[1]}"; ignoring it.`);
+        }
+        continue;
+      }
+      inMeta = false;
     }
     if (inDefs) {
       if (nested) {
@@ -247,6 +266,9 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
         break;
       case "theme":
         meta.theme = value || undefined;
+        break;
+      case "meta":
+        inMeta = value === "";
         break;
       case "transition": {
         if (!value) {

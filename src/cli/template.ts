@@ -3,6 +3,11 @@ export type TemplateOpts = {
   title: string;
   /** HTML `lang`. Default `en`. */
   lang?: string;
+  description?: string;
+  /** og:image. Relative paths resolve against `url` when set. */
+  image?: string;
+  /** Public URL of the deck. */
+  url?: string;
   theme?: string;
   baseUrl?: string;
   liveReload?: boolean;
@@ -34,6 +39,41 @@ export function unescapeScriptText(s: string): string {
 }
 
 const UNESCAPE_JS = String.raw`.replace(/<(\\*)\\(\/script|!--)/gi, "<$1$2")`;
+
+function absUrl(u: string, base?: string): string {
+  if (!base) {
+    return u;
+  }
+  try {
+    return new URL(u, base).href;
+  } catch {
+    return u;
+  }
+}
+
+/** description, Open Graph and Twitter card tags. */
+export function renderMetaTags(opts: TemplateOpts): string {
+  const tags: [string, string, string][] = [];
+  const add = (attr: string, key: string, value?: string) => {
+    if (value) {
+      tags.push([attr, key, value]);
+    }
+  };
+  const image = opts.image ? absUrl(opts.image, opts.url) : undefined;
+  add("name", "description", opts.description);
+  add("property", "og:type", "website");
+  add("property", "og:title", opts.title);
+  add("property", "og:description", opts.description);
+  add("property", "og:url", opts.url);
+  add("property", "og:image", image);
+  add("name", "twitter:card", image ? "summary_large_image" : "summary");
+  add("name", "twitter:title", opts.title);
+  add("name", "twitter:description", opts.description);
+  add("name", "twitter:image", image);
+  return tags
+    .map(([attr, key, value]) => `\n    <meta ${attr}="${key}" content="${escapeHtml(value)}" />`)
+    .join("");
+}
 
 const RELOAD_JS = `new EventSource("/__events").onmessage = () => location.reload();`;
 
@@ -73,7 +113,7 @@ export function renderHtml(opts: TemplateOpts): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(opts.title)}</title>
+    <title>${escapeHtml(opts.title)}</title>${renderMetaTags(opts)}
     <style>
       html, body { margin: 0; background: #1e1e2e; }
     </style>
