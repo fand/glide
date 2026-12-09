@@ -121,7 +121,7 @@ Right
 
 ### Meta tags
 
-The `meta:` block in the frontmatter adds `<meta name="description">`, Open Graph (`og:*`) and Twitter card (`twitter:*`) tags. `og:title` comes from `title`.
+The `meta:` block in the frontmatter adds `<meta name="description">`, Open Graph (`og:*`) and Twitter card (`twitter:*`) tags. `og:title` comes from `title`. `url` also adds `<link rel="canonical">`.
 
 ```yaml
 ---

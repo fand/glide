@@ -51,7 +51,7 @@ function absUrl(u: string, base?: string): string {
   }
 }
 
-/** description, Open Graph and Twitter card tags. */
+/** canonical link, description, Open Graph and Twitter card tags. */
 export function renderMetaTags(opts: TemplateOpts): string {
   const tags: [string, string, string][] = [];
   const add = (attr: string, key: string, value?: string) => {
@@ -70,9 +70,11 @@ export function renderMetaTags(opts: TemplateOpts): string {
   add("name", "twitter:title", opts.title);
   add("name", "twitter:description", opts.description);
   add("name", "twitter:image", image);
-  return tags
-    .map(([attr, key, value]) => `\n    <meta ${attr}="${key}" content="${escapeHtml(value)}" />`)
-    .join("");
+  const canonical = opts.url ? `\n    <link rel="canonical" href="${escapeHtml(opts.url)}" />` : "";
+  return (
+    canonical +
+    tags.map(([attr, key, value]) => `\n    <meta ${attr}="${key}" content="${escapeHtml(value)}" />`).join("")
+  );
 }
 
 const RELOAD_JS = `new EventSource("/__events").onmessage = () => location.reload();`;

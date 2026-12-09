@@ -115,11 +115,12 @@ test("renderHtml writes description, Open Graph and Twitter tags", async () => {
   });
   assert.match(html, /<meta name="description" content="About &lt;glide&gt;" \/>/);
   assert.match(html, /<meta property="og:title" content="A &quot;talk&quot;" \/>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/example.com\/talk\/" \/>/);
   assert.match(html, /<meta property="og:url" content="https:\/\/example.com\/talk\/" \/>/);
   assert.match(html, /<meta property="og:image" content="https:\/\/example.com\/talk\/assets\/cover.png" \/>/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image" \/>/);
 
   const bare = renderHtml({ md: "", title: "x" });
-  assert.doesNotMatch(bare, /og:image|name="description"/);
+  assert.doesNotMatch(bare, /og:image|name="description"|rel="canonical"/);
   assert.match(bare, /<meta name="twitter:card" content="summary" \/>/);
 });
