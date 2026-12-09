@@ -264,6 +264,57 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Embed mode (?embed): controls at the bottom right. */
+#overlay .embed-bar {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  pointer-events: auto;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+#glide.embed:hover #overlay .embed-bar,
+#overlay .embed-bar:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  #overlay .embed-bar {
+    opacity: 1;
+  }
+}
+#overlay .embed-bar .counter {
+  position: static;
+  padding: 0 0.3rem;
+}
+#overlay .embed-bar button,
+#overlay .embed-bar a {
+  display: grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+#overlay .embed-bar button:hover,
+#overlay .embed-bar a:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
 /* Help (press ?) */
 
 #glide-help {

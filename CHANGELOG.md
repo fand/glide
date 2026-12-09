@@ -11,6 +11,7 @@ glide v2 is a rewrite as a plain web app.
 - Interactive slides: slide `<script>`s run on mount, with `Glide.onUnmount()` for cleanup. Video, iframes, canvases (2D, WebGL, p5.js, three.js), forms and Web Components work; content the GPU stage cannot capture is shown as plain DOM.
 - PDF export: `glide pdf slide.md` prints one page per slide with headless Chrome. `?print` in the URL shows the same print view in the browser. Page size from the `printSize` frontmatter (default `1280x720`).
 - Meta tags: the `meta:` frontmatter block (`description`, `image`, `url`) adds description, canonical link, Open Graph and Twitter card tags.
+- Embed mode: `?embed` shows a control bar (prev / next, counter, fullscreen, open in a new tab) for decks in an iframe, and starts the GPU stage on the first hover or input.
 - Themes (Catppuccin and the v1 color pairs), layouts (`normal`, `center`, `two-column`), header items, page counter, keyboard / click / touch navigation, fullscreen (`f`), key help (`?`).
 - Requirements: Node.js 20+ for the CLI. GPU transitions need Chrome 157+ (HTML-in-Canvas); other browsers use a slower fallback, and `--no-gpu` turns transitions off.
 

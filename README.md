@@ -63,6 +63,23 @@ Limits of print mode:
 - No transitions.
 - A slide taller than the page is scaled down to fit.
 
+### Embed in a page
+
+Add `?embed` to the deck URL and put it in an iframe, e.g. in a blog post:
+
+```html
+<iframe src="https://example.com/my-talk/?embed" style="width:100%;aspect-ratio:16/9;border:0"
+  loading="lazy" allowfullscreen></iframe>
+```
+
+- A bar at the bottom right has prev / next, the page counter, fullscreen and a link that opens the deck in a new tab at the current slide.
+- Keys work once the iframe has focus (click it). Click and swipe turn pages as usual.
+- The GPU stage starts on the first hover, click or key, so a page with many decks does not run out of WebGL contexts. The first page turn may be a cut.
+- Off screen, the deck stops capturing frames.
+- `#N` picks the first slide: `?embed#5`.
+- `allowfullscreen` is needed for the fullscreen button; without it the button is hidden.
+- With the library, pass `run(md, { embed: true })`.
+
 ### As a library
 
 ```js
@@ -149,7 +166,7 @@ SNS crawlers need an absolute `og:image`, so a relative `image` is resolved agai
 - Next: `→` `l` `Space` `PageDown`, or click the right side. Shows the next [step](#steps) first, if any.
 - Prev: `←` `h` `PageUp`, or click the left side. Hides the last shown step first, if any.
 - `Home` / `End`
-- Scroll a slide taller than the screen: `↓` `j` / `↑` `k`, or the mouse wheel
+- Scroll a slide taller than the screen: `↓` `j` / `↑` `k`, or the mouse wheel. At the top or bottom of the slide, the wheel scrolls the page around it (e.g. a blog with the deck in an iframe)
 - `#N` in the URL opens slide N; `#N.S` opens it with S steps shown
 - Touch: swipe left / right to go forward / back; tap the right / left side like a click. A vertical swipe scrolls a tall slide. A touch that moves more than 10 px is not a tap.
 - `f`: fullscreen (`Esc` exits)

@@ -295,6 +295,15 @@ export async function attachTransitions(
   };
   pumpRaf = requestAnimationFrame(pump);
 
+  // Off screen (an iframe scrolled out of a page), stop capturing.
+  const io = new IntersectionObserver(([entry]) => {
+    cancelAnimationFrame(pumpRaf);
+    if (entry?.isIntersecting) {
+      pumpRaf = requestAnimationFrame(pump);
+    }
+  });
+  io.observe(deck.el);
+
   // Re-capture when late content (images, fonts) lands.
   function onMounted(): void {
     const section = stage.firstElementChild;
@@ -448,6 +457,7 @@ export async function attachTransitions(
       destroyed = true;
       stage.removeEventListener("scroll", onScroll, true);
       cancelAnimationFrame(pumpRaf);
+      io.disconnect();
       deck.el.removeEventListener("click", onLinkClick, true);
       for (const t of KICK_EVENTS) {
         stage.removeEventListener(t, kick, true);

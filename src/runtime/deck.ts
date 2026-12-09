@@ -33,6 +33,12 @@ export type RunOpts = {
    * URL has `?print`.
    */
   print?: boolean;
+  /**
+   * Embed mode, for an iframe in another page: a control bar (prev / next,
+   * fullscreen, open in a new tab), and the GPU stage starts on the first
+   * hover or input. Default: true if the URL has `?embed`.
+   */
+  embed?: boolean;
 };
 
 export type Direction = 1 | -1;
@@ -98,6 +104,8 @@ export type Deck = ParsedDeck & {
   readonly stage: HTMLElement;
   /** True in print mode (`?print`): every slide is shown, navigation does nothing. */
   readonly print: boolean;
+  /** True in embed mode (`?embed`). */
+  readonly embed: boolean;
   next(): void;
   prev(): void;
   goto(index: number): void;
@@ -405,6 +413,7 @@ function runPrint(a: PrintArgs): Deck {
     el: view.el,
     stage: view.el,
     print: true,
+    embed: false,
     current: 0,
     // Print shows every step, but there is no step state to navigate.
     step: 0,
@@ -509,7 +518,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     return withScripts(runPrint(printArgs), meta.scripts, base);
   }
 
+  const embed = opts.embed ?? new URLSearchParams(location.search).has("embed");
   const glide = el("div", { id: "glide", class: `theme-${deckTheme}` });
+  glide.classList.toggle("embed", embed);
   const stage = el("div", { id: "stage" });
   const domLayer = el("div", { id: "stage-dom" });
   const overlay = el("div", { id: "overlay", class: `theme-${deckTheme}` });
@@ -519,7 +530,26 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   if (meta.header.length > 0) {
     overlay.appendChild(buildHeader());
   }
-  overlay.append(sectionLabel, counter);
+  let openLink: HTMLAnchorElement | null = null;
+  if (embed) {
+    const bar = el("div", { class: "embed-bar" });
+    const button = (label: string, text: string, onClick: () => void) => {
+      const b = el("button", { type: "button", "aria-label": label, title: label });
+      b.textContent = text;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    bar.append(button("Previous", "‹", () => prev()), counter, button("Next", "›", () => next()));
+    if (document.fullscreenEnabled) {
+      bar.append(button("Fullscreen", "⛶", () => toggleFullscreen()));
+    }
+    openLink = el("a", { target: "_blank", rel: "noopener", "aria-label": "Open in a new tab", title: "Open in a new tab" });
+    openLink.textContent = "↗";
+    bar.append(openLink);
+    overlay.append(sectionLabel, bar);
+  } else {
+    overlay.append(sectionLabel, counter);
+  }
   const help = el("div", { id: "glide-help", role: "dialog", "aria-label": "Keyboard shortcuts" });
   help.innerHTML = HELP_HTML;
   help.hidden = true;
@@ -599,7 +629,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   // Scroll by hand: native wheel scrolling does not reach children of an
   // HTML-in-Canvas wrapper.
   function onWheel(e: WheelEvent): void {
-    if (!mounted || e.ctrlKey || mounted.scrollHeight <= mounted.clientHeight) {
+    if (!mounted || e.ctrlKey || e.deltaY === 0) {
+      return;
+    }
+    // At the end (or no scroll at all), let the wheel go to the page, e.g. a blog around an iframe.
+    const max = mounted.scrollHeight - mounted.clientHeight;
+    if (e.deltaY < 0 ? mounted.scrollTop <= 0 : mounted.scrollTop >= max - 1) {
       return;
     }
     e.preventDefault();
@@ -613,7 +648,19 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     }
   }
 
+  /** The deck page without `?embed`, at the current slide and step. */
+  function updateOpenLink(): void {
+    if (!openLink) {
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete("embed");
+    url.hash = formatHash(current, step);
+    openLink.href = url.href;
+  }
+
   function writeHash(): void {
+    updateOpenLink();
     if (useHash) {
       history.replaceState(null, "", formatHash(current, step));
     }
@@ -968,6 +1015,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     el: glide,
     stage,
     print: false,
+    embed,
     get current() {
       return current;
     },
@@ -1006,6 +1054,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("hashchange", onHashChange);
+      stopLazyStart();
       glide.remove();
       cssLink?.remove();
     },
@@ -1016,7 +1065,14 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   if (fileUrl && opts.transitions !== false) {
     console.info("glide: transitions are off on file://. Serve the folder over http to use them.");
   }
-  if ((opts.transitions ?? true) && !fileUrl) {
+  // Embed: a page may hold many decks, and browsers cap WebGL contexts (~16),
+  // so start the GPU stage only on the first hover or input.
+  let stopLazyStart = () => {};
+  const startTransitions = () => {
+    stopLazyStart();
+    if (destroyed) {
+      return;
+    }
     attachTransitions(deck, customTransitions(opts.shaders)).then(
       (t) => {
         if (destroyed) {
@@ -1027,6 +1083,21 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       },
       (e) => console.error("glide: transitions disabled:", e),
     );
+  };
+  if ((opts.transitions ?? true) && !fileUrl) {
+    if (embed) {
+      const START_EVENTS = ["pointerover", "pointerdown", "keydown", "focus"] as const;
+      for (const t of START_EVENTS) {
+        window.addEventListener(t, startTransitions, { capture: true });
+      }
+      stopLazyStart = () => {
+        for (const t of START_EVENTS) {
+          window.removeEventListener(t, startTransitions, { capture: true });
+        }
+      };
+    } else {
+      startTransitions();
+    }
   }
 
   return withScripts(deck, meta.scripts, base);
