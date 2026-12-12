@@ -156,6 +156,8 @@ SNS crawlers need an absolute `og:image`, so a relative `image` is resolved agai
 
 `template:` in the frontmatter names an HTML page (relative to the md) for `glide`, `glide build` and `glide pdf` to put the deck into. Use it for tags glide does not write (favicon, fonts, analytics, `rel="author"`) or for markup and scripts that must run before the deck starts (e.g. a loading screen).
 
+See the [HTML template guide](docs/template.md) for recipes, print / PDF notes and errors, and [`examples/template.md`](examples/template.md) for a runnable example.
+
 ```yaml
 ---
 title: My talk
