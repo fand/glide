@@ -4,7 +4,9 @@ import net from "node:net";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { watch } from "chokidar";
-import { renderPage } from "./page.ts";
+import { renderPage, templatePath } from "./page.ts";
+import { TemplateError } from "./template.ts";
+import { parseFrontmatter } from "../runtime/frontmatter.ts";
 import { runtimePath } from "./paths.ts";
 
 export type ServeOpts = {
@@ -60,6 +62,12 @@ function send(res: http.ServerResponse, status: number, body: string | Buffer, t
   res.end(body);
 }
 
+function errorPage(message: string, liveReload: boolean): string {
+  const text = message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const reload = liveReload ? `\n<script>new EventSource("/__events").onmessage = () => location.reload();</script>` : "";
+  return `<!doctype html>\n<meta charset="utf-8" />\n<title>glide: error</title>\n<pre style="white-space: pre-wrap; font: 16px/1.5 monospace; padding: 2em">glide: ${text}</pre>${reload}\n`;
+}
+
 /** Resolve a URL path inside `root`, or null if it escapes it or does not exist. */
 export async function resolveStatic(root: string, urlPath: string): Promise<string | null> {
   let decoded: string;
@@ -109,12 +117,22 @@ export async function startServer(opts: ServerOpts): Promise<Server> {
     try {
       if (p === "/" || p === "/index.html") {
         const md = await fs.promises.readFile(mdPath, "utf8");
-        const html = await renderPage(mdPath, md, {
-          theme: opts.theme,
-          transitions: opts.transitions,
-          liveReload: opts.liveReload,
-        });
-        send(res, 200, html, MIME[".html"]);
+        try {
+          watchTemplate(md);
+          const html = await renderPage(mdPath, md, {
+            theme: opts.theme,
+            transitions: opts.transitions,
+            liveReload: opts.liveReload,
+          });
+          send(res, 200, html, MIME[".html"]);
+        } catch (e) {
+          if (!(e instanceof TemplateError)) {
+            throw e;
+          }
+          // Keep serving: show the error and reload once the file is fixed.
+          console.error(`glide: ${e.message}`);
+          send(res, 500, errorPage(e.message, opts.liveReload), MIME[".html"]);
+        }
         return;
       }
       if (p === "/glide.js") {
@@ -147,6 +165,19 @@ export async function startServer(opts: ServerOpts): Promise<Server> {
 
   let ping: NodeJS.Timeout | undefined;
   let watcher: ReturnType<typeof watch> | undefined;
+  // The md folder is watched as a whole; a template outside it is added here.
+  const watchedTemplates = new Set<string>();
+  function watchTemplate(md: string): void {
+    const file = templatePath(mdPath, parseFrontmatter(md).meta.template);
+    if (!watcher || !file || watchedTemplates.has(file)) {
+      return;
+    }
+    const rel = path.relative(root, file);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) {
+      watcher.add(file);
+    }
+    watchedTemplates.add(file);
+  }
   if (opts.liveReload) {
     // Keep SSE connections alive through proxies.
     ping = setInterval(() => {

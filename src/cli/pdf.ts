@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { startServer, type Server } from "./serve.ts";
+import { renderPage } from "./page.ts";
 
 export type PdfOpts = {
   file: string;
@@ -130,6 +131,9 @@ export async function exportPdf(opts: PdfOpts): Promise<string> {
         : "Chrome not found. Install Chrome or Chromium, or set --chrome <path> or CHROME_PATH.",
     );
   }
+  // Fail fast on a broken template instead of timing out on the error page.
+  const mdPath = path.resolve(opts.file);
+  await renderPage(mdPath, await fs.promises.readFile(mdPath, "utf8"), {});
   const out = path.resolve(opts.out ?? `${path.basename(opts.file, path.extname(opts.file))}.pdf`);
   const timeout = opts.timeout ?? 30_000;
 
