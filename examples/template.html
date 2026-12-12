@@ -28,11 +28,11 @@
     <!-- Below #glide-root: window.glide is ready. -->
     <script>
       const loading = document.getElementById("loading");
-      if (new URLSearchParams(location.search).has("print")) {
+      if (glide.print) {
         loading.hidden = true;
       } else {
-        // Hide the loading screen once images and fonts are in.
-        addEventListener("load", () => document.fonts.ready.then(() => loading.classList.add("done")));
+        // Hide the loading screen once the first screen is complete.
+        glide.ready.then(() => loading.classList.add("done"));
       }
 
       // Show the slide number in the tab title.
