@@ -4,9 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { watch } from "chokidar";
-import { renderHtml } from "./template.ts";
-import { loadShaders } from "./shaders.ts";
-import { parseFrontmatter } from "../runtime/frontmatter.ts";
+import { renderPage } from "./page.ts";
 import { runtimePath } from "./paths.ts";
 
 export type ServeOpts = {
@@ -111,21 +109,12 @@ export async function startServer(opts: ServerOpts): Promise<Server> {
     try {
       if (p === "/" || p === "/index.html") {
         const md = await fs.promises.readFile(mdPath, "utf8");
-        const { meta } = parseFrontmatter(md);
-        const title = meta.title ?? path.basename(mdPath, ".md");
-        const shaders = await loadShaders(mdPath, md);
-        send(res, 200, renderHtml({
-            md,
-            title,
-            lang: meta.lang,
-            description: meta.description,
-            image: meta.image,
-            url: meta.url,
-            theme: opts.theme,
-            transitions: opts.transitions,
-            shaders,
-            liveReload: opts.liveReload,
-          }), MIME[".html"]);
+        const html = await renderPage(mdPath, md, {
+          theme: opts.theme,
+          transitions: opts.transitions,
+          liveReload: opts.liveReload,
+        });
+        send(res, 200, html, MIME[".html"]);
         return;
       }
       if (p === "/glide.js") {

@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { renderHtml } from "./template.ts";
-import { loadShaders } from "./shaders.ts";
+import { renderPage } from "./page.ts";
 import { parseFrontmatter } from "../runtime/frontmatter.ts";
 import { runtimePath } from "./paths.ts";
 
@@ -175,22 +174,9 @@ export async function build(opts: BuildOpts): Promise<void> {
     }
   }
 
-  const title = meta.title ?? path.basename(mdPath, ".md");
-  // Re-read: copying may have rewritten the image path.
-  const { meta: head } = parseFrontmatter(md);
   await fs.promises.writeFile(
     path.join(outDir, "index.html"),
-    renderHtml({
-      md,
-      title,
-      lang: meta.lang,
-      description: head.description,
-      image: head.image,
-      url: head.url,
-      theme: opts.theme,
-      transitions: opts.transitions,
-      shaders: await loadShaders(mdPath, md),
-    }),
+    await renderPage(mdPath, md, { theme: opts.theme, transitions: opts.transitions }),
   );
   await fs.promises.copyFile(runtimePath(), path.join(outDir, "glide.js"));
 
