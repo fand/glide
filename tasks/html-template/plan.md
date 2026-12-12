@@ -1,6 +1,6 @@
 # HTML template
 
-Status: planned (2026-11-26). Not started.
+Status: done (2026-12-12). Front-matter meta landed earlier as the `meta:` block; `favicon` is left to the template.
 
 Let users supply their own HTML page for `serve` / `build` / `pdf`.
 Use cases: meta tags (OGP, favicon, fonts, analytics), deck-wide scripts
@@ -90,13 +90,13 @@ Rules:
 
 ## Checklist
 
-- [ ] `template` key in frontmatter
-- [ ] Template merge in `src/cli/template.ts` (placeholder check, lang, title)
-- [ ] `serve` / `build` / `pdf` read the template; `serve` reloads when it changes
-- [ ] `build` copies template assets
-- [ ] Tests: merge, missing placeholder error, build copy
-- [ ] README
-- [ ] Meta keys: `description` `url` `image` `favicon` (separate commit, can land first)
-- [ ] `build` copies `image` / `favicon`
-- [ ] Tests: meta output, relative image + url, skip duplicates
+- [x] `template` key in frontmatter
+- [x] Template merge in `src/cli/template.ts` (placeholder check, lang, title)
+- [x] `serve` / `build` / `pdf` read the template; `serve` reloads when it changes
+- [x] `build` copies template assets
+- [x] Tests: merge, missing placeholder error, build copy
+- [x] README
+- [x] Meta keys: `description` `url` `image` (as the `meta:` block); `favicon` left to the template
+- [x] `build` copies `image`
+- [x] Tests: meta output, relative image + url, skip duplicates
 - [ ] Try with fec2026 (bg-noise via template)

@@ -124,3 +124,47 @@ test("renderHtml writes description, Open Graph and Twitter tags", async () => {
   assert.doesNotMatch(bare, /og:image|name="description"|rel="canonical"/);
   assert.match(bare, /<meta name="twitter:card" content="summary" \/>/);
 });
+
+test("rewriteHtmlUrls: local files the page loads, outside comments", async () => {
+  const { rewriteHtmlUrls } = await import("../src/cli/build.ts");
+  const html = [
+    '<link rel="icon" href="./fav.png"><link rel="author" href="https://x/me">',
+    "<script src=a.js></script><a href=\"./page.html\">x</a>",
+    '<!-- <img src="old.png"> -->',
+    "<img src='b c.png'>",
+  ].join("\n");
+  const seen: string[] = [];
+  const out = rewriteHtmlUrls(html, (u) => (seen.push(u), `N(${u})`));
+  assert.deepEqual(seen, ["./fav.png", "a.js", "b c.png"]);
+  assert.match(out, /href="N\(\.\/fav\.png\)"/);
+  assert.match(out, /<img src="old\.png">/);
+  assert.match(out, /<a href="\.\/page\.html">/);
+});
+
+test("glide build with a template copies the files it loads", { skip: !fs.existsSync(cli) ? "run pnpm build first" : false }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "glide-tpl-"));
+  const dir = path.join(tmp, "deck");
+  fs.mkdirSync(path.join(dir, "tpl"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "js"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "js", "mask.js"), "1");
+  fs.writeFileSync(path.join(tmp, "fav.png"), "2");
+  fs.writeFileSync(
+    path.join(dir, "tpl", "page.html"),
+    [
+      '<!doctype html><html lang="ja"><head><meta name="glide"><link rel="icon" href="../fav.png"></head>',
+      '<body><script src="./js/mask.js"></script><div id="glide-root"></div></body></html>',
+    ].join("\n"),
+  );
+  const md = path.join(dir, "deck.md");
+  fs.writeFileSync(md, "---\ntitle: T\ntemplate: ./tpl/page.html\n---\n# Hi\n");
+  const out = path.join(tmp, "dist");
+  const r = spawnSync(process.execPath, [cli, "build", "-o", out, md], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(out, "js", "mask.js")));
+  assert.ok(fs.existsSync(path.join(out, "assets", "fav.png")));
+  const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
+  assert.match(html, /<html lang="ja">/);
+  assert.match(html, /href="\.\/assets\/fav\.png"/);
+  assert.match(html, /<script src="\.\/js\/mask\.js"><\/script><div id="glide-root"><\/div>\n<script type="text\/markdown"/);
+  fs.rmSync(tmp, { recursive: true });
+});

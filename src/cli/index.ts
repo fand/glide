@@ -5,6 +5,7 @@ import { serve } from "./serve.ts";
 import { build } from "./build.ts";
 import { exportPdf } from "./pdf.ts";
 import { readVersion } from "./paths.ts";
+import { TemplateError } from "./template.ts";
 
 const HELP = `glide - Markdown slideshow
 
@@ -120,6 +121,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(e instanceof TemplateError ? `glide: ${e.message}` : e);
   process.exit(1);
 });

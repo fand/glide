@@ -128,7 +128,7 @@ Right
 ```
 
 - Slides split on `---` lines (ignored inside code fences).
-- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `meta` (description, OG image, URL; see [Meta tags](#meta-tags)), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
+- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `meta` (description, OG image, URL; see [Meta tags](#meta-tags)), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `template` (HTML page the deck goes into, see [HTML template](#html-template)), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
 - Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->` (`A | B` for a different back one, see [Going back](#going-back)), `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`, `<!-- hide -->`. They override the frontmatter.
 - `<!-- hide -->` (or `<!-- hide: true -->`): ←/→, swipe, Home/End skip the slide while presenting. It stays in print / PDF and keeps its page number, and `#N` still opens it.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
@@ -151,6 +151,44 @@ meta:
 ```
 
 SNS crawlers need an absolute `og:image`, so a relative `image` is resolved against `url`. End `url` with `/` (or `index.html`). `glide build` copies a local `image` into the output, like `css`.
+
+### HTML template
+
+`template:` in the frontmatter names an HTML page (relative to the md) for `glide`, `glide build` and `glide pdf` to put the deck into. Use it for tags glide does not write (favicon, fonts, analytics, `rel="author"`) or for markup and scripts that must run before the deck starts (e.g. a loading screen).
+
+See the [HTML template guide](docs/template.md) for recipes, print / PDF notes and errors, and [`examples/template.md`](examples/template.md) for a runnable example.
+
+```yaml
+---
+title: My talk
+template: ./page.html
+---
+```
+
+```html
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta name="glide">
+    <link rel="icon" href="./favicon.png">
+  </head>
+  <body>
+    <div id="loading">Loading...</div>
+    <div id="glide-root"></div>
+    <script src="./after-deck.js"></script>
+  </body>
+</html>
+```
+
+- `<meta name="glide">` is replaced by glide's head: charset, viewport, `<title>`, the [meta tags](#meta-tags) and a base style. Tags the template already has before `#glide-root` are left out: `<meta charset>`, viewport, `<title>`, a `<meta>` with the same `name` / `property`, `<link rel="canonical">`.
+- The deck mounts into `<div id="glide-root"></div>`, and glide's scripts go right after it. Scripts above it run before the deck exists; scripts below it run once `window.glide` is set.
+- Both placeholders are required, once each, outside comments. Otherwise `glide build` / `glide pdf` stop with an error, and `glide` shows it in the page until the file is fixed.
+- `<html lang>` in the template wins over `lang:`.
+- URLs in the template resolve against the page, i.e. the md's folder, not the template's. Keeping the template next to the md avoids surprises.
+- `glide build` copies local files the template loads (`src` / `href` of `img`, `script`, `link`, ...) with the same rules as `css:`. URLs inside inline `<style>` or `<script>` are not followed.
+- `glide` reloads when the template changes.
+- Template scripts also run in print mode (`?print`, `glide pdf`). Check `document.documentElement.classList.contains("glide-print")` or the `print` URL param to skip.
+- `run()` from the library does not read `template:`; you write the page yourself there.
 
 ### Layouts
 

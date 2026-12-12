@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <!-- glide's head (charset, viewport, title, meta tags) goes here. -->
+    <meta name="glide">
+    <link rel="icon" href="./glide.png">
+    <meta name="theme-color" content="#1e1e2e">
+    <style>
+      #loading {
+        position: fixed; inset: 0; z-index: 10;
+        display: grid; place-items: center;
+        background: #1e1e2e; color: #cdd6f4; font: 16px/1.5 sans-serif;
+        transition: opacity 0.4s;
+      }
+      #loading.done { opacity: 0; pointer-events: none; }
+      /* Print and PDF show every slide; the loading screen must not cover them. */
+      html.glide-print #loading, #loading[hidden] { display: none; }
+      @media print { #loading { display: none; } }
+    </style>
+  </head>
+  <body>
+    <!-- Above #glide-root: shown before the deck exists. -->
+    <div id="loading" role="status">Loading...</div>
+
+    <!-- The deck mounts here. glide's scripts follow it. -->
+    <div id="glide-root"></div>
+
+    <!-- Below #glide-root: window.glide is ready. -->
+    <script>
+      const loading = document.getElementById("loading");
+      if (new URLSearchParams(location.search).has("print")) {
+        loading.hidden = true;
+      } else {
+        // Hide the loading screen once images and fonts are in.
+        addEventListener("load", () => document.fonts.ready.then(() => loading.classList.add("done")));
+      }
+
+      // Show the slide number in the tab title.
+      const base = document.title;
+      const showPage = (i) => (document.title = `${base} (${i + 1}/${glide.slides.length})`);
+      if (!glide.print) {
+        showPage(glide.current);
+        glide.el.addEventListener("glide:change", (e) => showPage(e.detail.to));
+      }
+    </script>
+  </body>
+</html>

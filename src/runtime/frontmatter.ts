@@ -41,6 +41,8 @@ export type Frontmatter = {
   layout?: Layout;
   header: HeaderItem[];
   css?: string;
+  /** HTML page the CLI puts the deck into (`<meta name="glide">` and `<div id="glide-root">`), relative to the markdown. */
+  template?: string;
   /** Scripts run once when the deck starts (also in print mode), relative to the markdown. `.mjs` loads as a module. */
   scripts: string[];
   /** Page size in px for print mode (`printSize: 960x540`). Unset = DEFAULT_PRINT_SIZE. */
@@ -305,6 +307,9 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
         break;
       case "css":
         meta.css = value || undefined;
+        break;
+      case "template":
+        meta.template = value || undefined;
         break;
       case "script":
       case "scripts":
