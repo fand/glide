@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { renderPage } from "./page.ts";
+import { readTemplate, renderPage, templatePath } from "./page.ts";
 import { parseFrontmatter } from "../runtime/frontmatter.ts";
 import { runtimePath } from "./paths.ts";
 
@@ -56,6 +56,27 @@ const MD_IMAGE = /(!\[[^\]]*\]\(\s*)(?:<([^>\n]+)>|([^)\s]+))((?:\s+(?:"[^"]*"|'
 const HTML_TAG = /<(?:img|video|audio|source|track|script|iframe|embed|object|link)\b[^>]*>/gi;
 const HTML_ATTR = /(\s(?:src|poster|href|data)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 
+function rewriteTag(tag: string, swap: (url: string) => string): string {
+  return tag.replace(HTML_ATTR, (_, pre: string, dq?: string, sq?: string, bare?: string) => {
+    if (dq !== undefined) {
+      return `${pre}"${swap(dq)}"`;
+    }
+    if (sq !== undefined) {
+      return `${pre}'${swap(sq)}'`;
+    }
+    return pre + swap(bare ?? "");
+  });
+}
+
+/** Call `fn` on every local URL an HTML page loads (outside comments), and replace it with the result. */
+export function rewriteHtmlUrls(html: string, fn: (url: string) => string): string {
+  const swap = (url: string) => (isLocal(url) ? fn(url) : url);
+  return html
+    .split(/(<!--[\s\S]*?(?:-->|$))/)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(HTML_TAG, (tag) => rewriteTag(tag, swap))))
+    .join("");
+}
+
 /** Call `fn` on every local media URL outside code fences and replace it with the result. */
 export function rewriteMedia(md: string, fn: (url: string) => string): string {
   const swap = (url: string) => (isLocal(url) ? fn(url) : url);
@@ -67,17 +88,7 @@ export function rewriteMedia(md: string, fn: (url: string) => string): string {
             .replace(MD_IMAGE, (_, pre: string, angle?: string, bare?: string, post?: string) =>
               angle !== undefined ? `${pre}<${swap(angle)}>${post}` : pre + swap(bare ?? "") + post,
             )
-            .replace(HTML_TAG, (tag) =>
-              tag.replace(HTML_ATTR, (_, pre: string, dq?: string, sq?: string, bare?: string) => {
-                if (dq !== undefined) {
-                  return `${pre}"${swap(dq)}"`;
-                }
-                if (sq !== undefined) {
-                  return `${pre}'${swap(sq)}'`;
-                }
-                return pre + swap(bare ?? "");
-              }),
-            ),
+            .replace(HTML_TAG, (tag) => rewriteTag(tag, swap)),
     )
     .join("");
 }
@@ -148,20 +159,25 @@ export async function build(opts: BuildOpts): Promise<void> {
     const name = assetName(src);
     fs.mkdirSync(assetsDir, { recursive: true });
     fs.copyFileSync(src, path.join(assetsDir, name));
-    const next = `./assets/${encodeURI(name)}`;
+    const next = `./assets/${name}`;
     copied.set(src, next);
     return next;
   });
 
   const { meta } = parseFrontmatter(md);
-  // Frontmatter files (css, scripts): keep the relative path when inside the
+  // Frontmatter and template files: keep the relative path when inside the
   // md's folder, so url() in css and relative imports still work. Otherwise
-  // copy to assets/ and rewrite the value.
-  const fmFiles = [meta.css, meta.image, ...meta.scripts].filter((v): v is string => !!v && isLocal(v));
-  for (const value of new Set(fmFiles)) {
+  // copy to assets/. Returns the new URL.
+  const keptFiles = new Map<string, string>();
+  async function copyKeepingPath(value: string): Promise<string> {
     const src = toFsPath(baseDir, value);
+    const done = keptFiles.get(src);
+    if (done !== undefined) {
+      return done;
+    }
     const rel = path.relative(baseDir, src);
-    if (!fs.existsSync(src)) {
+    let next = value;
+    if (!fs.existsSync(src) || !fs.statSync(src).isFile()) {
       console.warn(`warning: missing file '${path.relative(process.cwd(), src)}'`);
     } else if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
       await fs.promises.mkdir(path.dirname(path.join(outDir, rel)), { recursive: true });
@@ -170,13 +186,38 @@ export async function build(opts: BuildOpts): Promise<void> {
       const name = assetName(src);
       await fs.promises.mkdir(assetsDir, { recursive: true });
       await fs.promises.copyFile(src, path.join(assetsDir, name));
-      md = rewriteFrontmatterValue(md, value, `./assets/${name}`);
+      next = `./assets/${name}`;
     }
+    keptFiles.set(src, next);
+    return next;
+  }
+
+  // Frontmatter files (css, image, scripts).
+  const fmFiles = [meta.css, meta.image, ...meta.scripts].filter((v): v is string => !!v && isLocal(v));
+  for (const value of new Set(fmFiles)) {
+    const next = await copyKeepingPath(value);
+    if (next !== value) {
+      md = rewriteFrontmatterValue(md, value, next);
+    }
+  }
+
+  // Files the template loads. Its URLs resolve against the page, i.e. the md's folder.
+  const tplFile = templatePath(mdPath, meta.template);
+  let template: string | undefined;
+  if (tplFile) {
+    const urls: string[] = [];
+    const raw = await readTemplate(tplFile);
+    rewriteHtmlUrls(raw, (url) => (urls.push(url), url));
+    const moved = new Map<string, string>();
+    for (const url of urls) {
+      moved.set(url, await copyKeepingPath(url));
+    }
+    template = rewriteHtmlUrls(raw, (url) => moved.get(url) ?? url);
   }
 
   await fs.promises.writeFile(
     path.join(outDir, "index.html"),
-    await renderPage(mdPath, md, { theme: opts.theme, transitions: opts.transitions }),
+    await renderPage(mdPath, md, { theme: opts.theme, transitions: opts.transitions, template }),
   );
   await fs.promises.copyFile(runtimePath(), path.join(outDir, "glide.js"));
 
