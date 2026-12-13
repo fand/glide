@@ -1,0 +1,181 @@
+/* Styles for the docs deck. The menu itself is styled in page.html. */
+
+/* Wide window: the menu sits over the left margin. Give every layout the same
+   side padding, wider than the menu, so the content stays centered in the
+   window and clear of the menu text (about 170px wide). Only the live deck (#glide), not the
+   print view. Keep the breakpoint in sync with page.html. */
+@media (min-width: 1100px) {
+  /* Docs have more text than a talk: smaller than glide's min(2.2vw, 3.9dvh).
+     The print view sets its own size on html.glide-print. */
+  html {
+    font-size: min(1.5vw, 2.7dvh);
+  }
+  #glide {
+    --side: max(12.5%, 270px);
+  }
+  #glide .slide.layout-normal,
+  #glide .slide.layout-center,
+  #glide .slide.layout-two-column {
+    padding-left: var(--side);
+    padding-right: var(--side);
+  }
+  /* The menu shows the section. */
+  #overlay .section-label {
+    display: none;
+  }
+}
+
+/* Narrow window: keep the top of the slide clear of the menu button
+   (40px at top: 10px, see page.html). */
+@media (max-width: 1099px) {
+  #glide .slide {
+    padding-top: max(2rem, 60px);
+  }
+  /* Readable text on phones and tablets. Slides may scroll there. */
+  html {
+    font-size: max(min(2.2vw, 3.9dvh), 16px);
+  }
+  /* Long code lines scroll inside the block. */
+  #glide .slide pre code.hljs {
+    font-size: max(0.8125rem, 13px);
+  }
+  #glide .slide :not(pre) > code {
+    font-size: max(0.85em, 13px);
+  }
+  #glide .slide table {
+    font-size: max(0.875em, 14px);
+  }
+  /* Long inline code must wrap: slides clip sideways overflow. */
+  #glide .slide :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+  /* Slides clip sideways overflow; let wide tables scroll instead. */
+  #glide .slide table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* Long code and tables: a bit smaller, so one topic fits one slide. */
+.slide pre code.hljs {
+  font-size: calc(0.6rem * var(--code-scale, 1));
+}
+.slide table {
+  font-size: 0.75em;
+}
+.slide th,
+.slide td {
+  padding: 0.25rem 0.7rem;
+}
+
+/* The live canvas demo. */
+.slide canvas.docs-demo {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 0.4rem;
+  background: var(--code-bg);
+}
+
+/* No ligatures: `<!--` and `-->` must read as typed. */
+.slide code {
+  font-variant-ligatures: none;
+}
+.slide th {
+  text-align: left;
+}
+
+/* The canvas demo slide: more room for the code. */
+#glide .slide.layout-two-column:has(canvas.docs-demo) {
+  grid-template-columns: 3fr 2fr;
+}
+
+/* Phones: one column, so code and the canvas demo fit; smaller headings. */
+@media (max-width: 599px) {
+  #glide .slide h1 {
+    font-size: 2rem;
+  }
+  #glide .slide h2 {
+    font-size: 1.6rem;
+  }
+  #glide .slide.layout-two-column,
+  #glide .slide.layout-two-column:has(canvas.docs-demo) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #glide .slide.layout-two-column > .col {
+    grid-row: auto;
+  }
+}
+
+/* Print / PDF pages are 1280x720 (the printSize default). glide sizes text
+   for a talk there (about 28px); use the smaller docs size so pages fit
+   without being scaled down. :root beats glide's html.glide-print rule. */
+html.glide-print:root {
+  font-size: 20px;
+}
+
+/* Light code on latte. glide keeps code dark on every theme (one
+   highlight.js style); the docs are all latte, so use Catppuccin Latte
+   colors for code here. */
+.slide.theme-latte {
+  --code-bg: #e6e9ef;
+  --code-fg: #4c4f69;
+}
+.slide.theme-latte :not(pre) > code {
+  background: #dce0e8;
+}
+.slide.theme-latte .hljs-doctag,
+.slide.theme-latte .hljs-keyword,
+.slide.theme-latte .hljs-meta .hljs-keyword,
+.slide.theme-latte .hljs-template-tag,
+.slide.theme-latte .hljs-template-variable,
+.slide.theme-latte .hljs-type,
+.slide.theme-latte .hljs-variable.language_ {
+  color: #8839ef;
+}
+.slide.theme-latte .hljs-title,
+.slide.theme-latte .hljs-title.class_,
+.slide.theme-latte .hljs-title.function_,
+.slide.theme-latte .hljs-section {
+  color: #1e66f5;
+}
+.slide.theme-latte .hljs-attr,
+.slide.theme-latte .hljs-attribute,
+.slide.theme-latte .hljs-literal,
+.slide.theme-latte .hljs-meta,
+.slide.theme-latte .hljs-number,
+.slide.theme-latte .hljs-operator,
+.slide.theme-latte .hljs-variable,
+.slide.theme-latte .hljs-selector-attr,
+.slide.theme-latte .hljs-selector-class,
+.slide.theme-latte .hljs-selector-id {
+  color: #fe640b;
+}
+.slide.theme-latte .hljs-regexp,
+.slide.theme-latte .hljs-string,
+.slide.theme-latte .hljs-meta .hljs-string {
+  color: #40a02b;
+}
+.slide.theme-latte .hljs-built_in,
+.slide.theme-latte .hljs-symbol,
+.slide.theme-latte .hljs-bullet {
+  color: #df8e1d;
+}
+.slide.theme-latte .hljs-comment,
+.slide.theme-latte .hljs-code,
+.slide.theme-latte .hljs-formula {
+  color: #8c8fa1;
+}
+.slide.theme-latte .hljs-name,
+.slide.theme-latte .hljs-quote,
+.slide.theme-latte .hljs-selector-tag,
+.slide.theme-latte .hljs-selector-pseudo {
+  color: #d20f39;
+}
+.slide.theme-latte .hljs-subst,
+.slide.theme-latte .hljs-emphasis,
+.slide.theme-latte .hljs-strong {
+  color: #4c4f69;
+}

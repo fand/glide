@@ -4,6 +4,7 @@
   "description": "Markdown slideshow with GPU transitions",
   "type": "module",
   "repository": "https://github.com/fand/glide",
+  "homepage": "https://amagi.dev/glide/",
   "author": "AMAGI <mail@amagi.dev>",
   "license": "MIT",
   "bin": {
@@ -28,6 +29,7 @@
     "build:types": "tsc -p tsconfig.types.json && node scripts/fix-types.js",
     "build:cli": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --target=node20 --packages=external --banner:js='#!/usr/bin/env node' --outfile=dist/cli.js && node -e \"require('fs').chmodSync('dist/cli.js', 0o755)\"",
     "start": "node scripts/start.js",
+    "docs": "node scripts/start.js docs/index.md",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types \"test/**/*.test.ts\"",
