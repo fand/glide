@@ -65,6 +65,8 @@ Rules:
   `change` with `from === to` (A); `direction` is then the last move's.
 - `change.step` is `deck.step` when it fires.
 - `deck.current` and the hash change before either event, as today.
+- A shader that fails to compile (not: fails to load) fires `transition`,
+  then `change` right away: vfx-js cuts in the first frame, after `update()`.
 - The first slide fires nothing; use `deck.ready`.
 - Step transitions fire only `step`.
 - The fallback (no HTML-in-Canvas) fires the same events.
