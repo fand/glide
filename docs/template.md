@@ -131,7 +131,7 @@ To track slide views, listen for `glide:change` in a script below `#glide-root`.
 
 ### Loading screen
 
-A cover above `#glide-root` shows from the first paint and hides the deck while images and fonts load:
+A cover above `#glide-root` shows from the first paint and hides the deck until [`glide.ready`](../README.md#ready) resolves: styles, fonts, the first slide's media, the deck scripts and the GPU stage.
 
 ```html
 <body>
@@ -145,15 +145,15 @@ A cover above `#glide-root` shows from the first paint and hides the deck while 
   <div id="glide-root"></div>
   <script>
     const loading = document.getElementById("loading");
-    if (new URLSearchParams(location.search).has("print")) loading.hidden = true;
-    else addEventListener("load", () => document.fonts.ready.then(() => loading.classList.add("done")));
+    if (glide.print) loading.hidden = true;
+    else glide.ready.then(() => loading.classList.add("done"));
   </script>
 </body>
 ```
 
 Keep the cover out of print and PDF: see [Print and PDF](#print-and-pdf).
 
-If deck scripts need to finish before the cover goes away (e.g. WebGL warm-up), let them signal it, e.g. set an attribute on `#glide` from a `script:` module and remove the cover when it appears.
+If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up), make its default export `async`: `glide.ready` waits for it.
 
 ### Run code once the deck exists
 
@@ -178,7 +178,7 @@ Template scripts and markup are on the page in every mode, including `?print`, `
 - `?print` and `glide pdf`: check `new URLSearchParams(location.search).has("print")`, or `glide.print` below `#glide-root`.
 - `⌘P` in a live deck: glide adds the class `glide-print` to `<html>` while the print view is up. Hide overlays with `html.glide-print #my-overlay { display: none; }` and `@media print`.
 
-`glide pdf` prints once `<html data-glide-ready="1">` is set (fonts and images loaded). If your page draws something asynchronously that must be in the PDF, hold that attribute back until you're done; see `template.html` in [fand/fec2026](https://github.com/fand/fec2026) for an example.
+`glide pdf` prints once the deck is [ready](../README.md#ready) (`<html data-glide-ready="1">`). If something must be drawn before printing, do it in a deck script whose default export returns a promise; `glide pdf` waits for it. Template scripts are not waited for.
 
 ## glide build
 

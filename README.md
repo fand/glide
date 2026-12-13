@@ -44,6 +44,8 @@ It opens from `file://`, but without transitions (browsers treat each local file
 
 `glide pdf slide.md` prints every slide as one page with headless Chrome (or Chromium / Edge). It looks for Chrome at `--chrome <path>`, then `CHROME_PATH`, then the usual install paths.
 
+It prints once the deck is [ready](#ready): fonts, images and video frames of every slide, and the deck scripts, including async ones. After 30s it prints anyway, with a warning.
+
 The page size comes from the `printSize` frontmatter (alias `print_size`), in px. Default `1280x720`.
 
 ```yaml
@@ -89,6 +91,27 @@ const md = await fetch("./slide.md").then((r) => r.text());
 const deck = run(md, { theme: "mocha", baseUrl: "./", transitions: true });
 deck.next();
 ```
+
+### Ready
+
+`deck.ready` is a promise that resolves once the first screen is complete:
+
+- the `css:` stylesheet and fonts,
+- the images (decoded) and videos (first frame) of the slide on screen. In print mode, every slide's. Lazy images and `preload="none"` videos are skipped, except in print mode,
+- the [deck scripts](#deck-scripts), including the promises their default exports return,
+- the GPU stage. Not in [embed mode](#embed-in-a-page), which starts it on the first input.
+
+A file that fails to load counts as done. Other slides' media is not waited for; glide preloads the images of the next and previous slides as you go.
+
+When it resolves, glide sets `data-ready` on `#glide` (`#glide-print` in print mode) and `data-glide-ready="1"` on `<html>`, and `#glide` fires `glide:ready` (bubbles).
+
+```js
+const deck = run(md);
+await deck.ready;
+document.getElementById("loading").remove();
+```
+
+If the deck is destroyed first, `deck.ready` rejects with an `AbortError`. The rejection is marked as handled, so a page that never uses `deck.ready` sees no error.
 
 ## Markdown
 
@@ -294,6 +317,7 @@ script:
 - They run in order, after the deck is in the DOM, in normal and print mode (`?print`).
 - `.js` loads as a classic script. Use `window.glide` for the deck.
 - `.mjs` loads as a module. If its default export is a function, glide calls it with the deck. A returned function runs on `deck.destroy()`.
+- If the default export returns a promise (an `async` function), the next script and [`deck.ready`](#ready) wait for it. Use it for set-up that must be done before the deck counts as ready, e.g. a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies them like `css:`.
 

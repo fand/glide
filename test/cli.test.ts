@@ -168,3 +168,19 @@ test("glide build with a template copies the files it loads", { skip: !fs.exists
   assert.match(html, /<script src="\.\/js\/mask\.js"><\/script><div id="glide-root"><\/div>\n<script type="text\/markdown"/);
   fs.rmSync(tmp, { recursive: true });
 });
+
+test("glide pdf waits for async deck scripts", { skip: !chrome ? "Chrome not found" : !fs.existsSync(cli) ? "run pnpm build first" : false }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "glide-ready-"));
+  // Chrome writes document.title into the PDF: it shows whether the print waited.
+  fs.writeFileSync(
+    path.join(tmp, "late.mjs"),
+    'export default async function () {\n  await new Promise((r) => setTimeout(r, 800));\n  document.title = "late-done";\n}\n',
+  );
+  const md = path.join(tmp, "deck.md");
+  fs.writeFileSync(md, "---\ntitle: early\nscript: ./late.mjs\n---\n# One\n");
+  const out = path.join(tmp, "deck.pdf");
+  const r = spawnSync(process.execPath, [cli, "pdf", "-o", out, md], { encoding: "utf8", timeout: 60_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(out, "latin1"), /\/Title \(late-done\)/);
+  fs.rmSync(tmp, { recursive: true });
+});

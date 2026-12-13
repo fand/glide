@@ -8,6 +8,7 @@ import { customTransitions } from "./transitions/custom.ts";
 import { mountScripts, unmountScripts } from "./scripts.ts";
 import { DEFAULT_PRINT_SIZE, type Frontmatter } from "./frontmatter.ts";
 import { changedSteps, formatHash, parseHash, stepCount, stepNumbers } from "./steps.ts";
+import { createReady, mediaReady, stylesheetReady, type ReadyState } from "./ready.ts";
 
 export const DEFAULT_THEME = "mocha";
 
@@ -94,6 +95,14 @@ export type StepContext = StepDetail & {
 export type StepHandler = (ctx: StepContext) => void | Promise<void>;
 
 export type Deck = ParsedDeck & {
+  /**
+   * Resolves once the first screen is complete: the deck css, fonts, the media
+   * of the first slide (every slide in print mode), the deck scripts (including
+   * the promises their default exports return) and the GPU stage. Then
+   * `#glide[data-ready]` and `<html data-glide-ready="1">` are set and
+   * `glide:ready` fires. Rejects with an AbortError if the deck is destroyed first.
+   */
+  readonly ready: Promise<void>;
   readonly current: number;
   /** Steps shown on the current slide (0 = only non-step content). */
   readonly step: number;
@@ -361,20 +370,7 @@ html.glide-print { font-size: ${fontSize}px; }
   const fitAll = () => sections.forEach((s) => fitPage(s, w, h));
   fitAll();
 
-  const waits: Promise<unknown>[] = [document.fonts.ready];
-  for (const img of view.querySelectorAll("img")) {
-    img.loading = "eager";
-    waits.push(img.decode());
-  }
-  const link = a.cssLink;
-  if (link && !link.sheet) {
-    waits.push(
-      new Promise((res) => {
-        link.addEventListener("load", res, { once: true });
-        link.addEventListener("error", res, { once: true });
-      }),
-    );
-  }
+  const waits = [document.fonts.ready, mediaReady(view, { eager: true }), stylesheetReady(a.cssLink)];
   let destroyed = false;
   const ready = Promise.allSettled(waits).then(() => {
     if (!destroyed) {
@@ -396,17 +392,12 @@ html.glide-print { font-size: ${fontSize}px; }
 }
 
 /** Print mode (`?print`): only the print view, no live deck. */
-function runPrint(a: PrintArgs): Deck {
+function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Promise<void> } {
   const view = mountPrintView(a);
-  let destroyed = false;
-  void view.ready.then(() => {
-    if (!destroyed) {
-      document.documentElement.dataset.glideReady = "1";
-    }
-  });
 
   const noop = () => {};
-  return {
+  const deck: Deck = {
+    ready: ready.promise,
     meta: a.meta,
     slides: a.slides,
     stepDefaults: a.stepDefaults,
@@ -427,12 +418,13 @@ function runPrint(a: PrintArgs): Deck {
     setPlainDom: noop,
     domLayer: el("div"),
     destroy() {
-      destroyed = true;
+      ready.abort();
       view.destroy();
       a.cssLink?.remove();
       delete document.documentElement.dataset.glideReady;
     },
   };
+  return { deck, viewReady: view.ready };
 }
 
 export function run(md: string, opts: RunOpts = {}): Deck {
@@ -514,8 +506,11 @@ export function run(md: string, opts: RunOpts = {}): Deck {
 
   const printArgs: PrintArgs = { meta, slides, stepDefaults, root, deckTheme, cssLink, buildSection, buildHeader };
   const print = opts.print ?? new URLSearchParams(location.search).has("print");
+  const ready = createReady();
   if (print) {
-    return withScripts(runPrint(printArgs), meta.scripts, base);
+    const { deck, viewReady } = runPrint(printArgs, ready);
+    ready.when(deck.el, [viewReady, runDeckScripts(deck, meta.scripts, base)]);
+    return deck;
   }
 
   const embed = opts.embed ?? new URLSearchParams(location.search).has("embed");
@@ -1004,11 +999,14 @@ export function run(md: string, opts: RunOpts = {}): Deck {
 
   const startAt = useHash ? parseHash(location.hash) : null;
   go(startAt?.slide ?? firstShown(), startAt?.step ?? 0);
+  // Only the slide on screen: the others are not in the DOM yet.
+  const firstMedia = mounted ? mediaReady(mounted) : null;
 
   let transitions: Transitions | null = null;
   let destroyed = false;
 
   const deck: Deck = {
+    ready: ready.promise,
     meta,
     slides,
     stepDefaults,
@@ -1043,6 +1041,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     domLayer,
     destroy() {
       destroyed = true;
+      ready.abort();
+      delete document.documentElement.dataset.glideReady;
       if (mounted) {
         unmountScripts(mounted);
       }
@@ -1068,12 +1068,13 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   // Embed: a page may hold many decks, and browsers cap WebGL contexts (~16),
   // so start the GPU stage only on the first hover or input.
   let stopLazyStart = () => {};
-  const startTransitions = () => {
+  let gpuReady: Promise<unknown> | undefined;
+  const startTransitions = (): Promise<unknown> | undefined => {
     stopLazyStart();
     if (destroyed) {
       return;
     }
-    attachTransitions(deck, customTransitions(opts.shaders)).then(
+    return attachTransitions(deck, customTransitions(opts.shaders)).then(
       (t) => {
         if (destroyed) {
           t.destroy();
@@ -1096,24 +1097,36 @@ export function run(md: string, opts: RunOpts = {}): Deck {
         }
       };
     } else {
-      startTransitions();
+      // Embed starts the stage on first input, so ready does not wait for it there.
+      gpuReady = startTransitions();
     }
   }
 
-  return withScripts(deck, meta.scripts, base);
+  ready.when(glide, [
+    stylesheetReady(cssLink),
+    firstMedia,
+    runDeckScripts(deck, meta.scripts, base),
+    gpuReady,
+  ]);
+  return deck;
 }
 
-/** A deck script module's default export. The returned function runs on `deck.destroy()`. */
+/**
+ * A deck script module's default export. The returned function runs on
+ * `deck.destroy()`. If it returns a promise, the next script and `deck.ready`
+ * wait for it.
+ */
 export type DeckScript = (deck: Deck) => void | (() => void) | Promise<void | (() => void)>;
 
 /**
  * Run the frontmatter `script` files once, in order, after the deck is in the DOM.
  * `.mjs` loads as a module; if its default export is a function, call it with the deck.
  * Other files load as classic scripts.
+ * Resolves once every script has run (or failed), or the deck is destroyed.
  */
-function withScripts(deck: Deck, srcs: string[], base: URL): Deck {
+function runDeckScripts(deck: Deck, srcs: string[], base: URL): Promise<void> {
   if (srcs.length === 0) {
-    return deck;
+    return Promise.resolve();
   }
   let destroyed = false;
   const els: HTMLScriptElement[] = [];
@@ -1146,18 +1159,6 @@ function withScripts(deck: Deck, srcs: string[], base: URL): Deck {
       document.head.appendChild(s);
     });
   };
-  (async () => {
-    for (const src of srcs) {
-      if (destroyed) {
-        return;
-      }
-      try {
-        await load(src);
-      } catch (e) {
-        console.error(`glide: script "${src}" failed:`, e);
-      }
-    }
-  })();
 
   const destroy = deck.destroy;
   deck.destroy = () => {
@@ -1174,5 +1175,17 @@ function withScripts(deck: Deck, srcs: string[], base: URL): Deck {
     }
     destroy.call(deck);
   };
-  return deck;
+
+  return (async () => {
+    for (const src of srcs) {
+      if (destroyed) {
+        return;
+      }
+      try {
+        await load(src);
+      } catch (e) {
+        console.error(`glide: script "${src}" failed:`, e);
+      }
+    }
+  })();
 }
