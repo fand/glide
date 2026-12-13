@@ -1,6 +1,6 @@
 # Deck events (`deck.on`)
 
-Status: done (2026-12-13), not yet checked in a browser.
+Status: done (2026-12-13). Checked in Chrome 159 with HTML-in-Canvas; the fallback is not checked.
 
 Let deck scripts follow slide changes and transitions without private hooks.
 Use case: fec2026 keeps a shared background outside the slides and moves it
