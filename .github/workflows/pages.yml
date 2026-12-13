@@ -1,6 +1,6 @@
 name: Pages
 
-# Build docs/index.md and deploy it to https://fand.github.io/glide/.
+# Build docs/index.md and deploy it to https://amagi.dev/glide/.
 on:
   push:
     branches: [main]

@@ -4,7 +4,7 @@
   "description": "Markdown slideshow with GPU transitions",
   "type": "module",
   "repository": "https://github.com/fand/glide",
-  "homepage": "https://fand.github.io/glide/",
+  "homepage": "https://amagi.dev/glide/",
   "author": "AMAGI <mail@amagi.dev>",
   "license": "MIT",
   "bin": {

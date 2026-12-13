@@ -10,7 +10,7 @@ header:
   - [GitHub](https://github.com/fand/glide)
 meta:
   description: Docs for glide, a Markdown slideshow with GPU transitions.
-  url: https://fand.github.io/glide/
+  url: https://amagi.dev/glide/
 transitionDefs:
   melt:
     type: pixelsort

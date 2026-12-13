@@ -152,7 +152,7 @@ Not in the docs: Development, Changelog, TODO.
 
 ## GitHub Pages
 
-Deploy the docs to `https://fand.github.io/glide/`.
+Deploy the docs to `https://amagi.dev/glide/`.
 
 - `.github/workflows/pages.yml`:
   - on push to `main`, and `workflow_dispatch`;
@@ -163,7 +163,7 @@ Deploy the docs to `https://fand.github.io/glide/`.
   - permissions `pages: write`, `id-token: write`, `contents: read`;
     `concurrency: pages`, do not cancel a running deploy.
 - Repo setting: Pages source = "GitHub Actions" (one-time, by hand or `gh api`).
-- `docs/index.md` frontmatter: `meta.url: https://fand.github.io/glide/`,
+- `docs/index.md` frontmatter: `meta.url: https://amagi.dev/glide/`,
   `meta.description`, and an OG image if there is a good one.
 - The site lives under `/glide/`, so every URL in the deck and the template
   must be relative (`./...`), never root-relative (`/...`).
@@ -171,7 +171,7 @@ Deploy the docs to `https://fand.github.io/glide/`.
 
 ## Checks
 
-- After the first deploy: the page at `https://fand.github.io/glide/` loads
+- After the first deploy: the page at `https://amagi.dev/glide/` loads
   with transitions, no 404s, and `#N` links work.
 
 - `pnpm typecheck`, `pnpm build`, `pnpm test` pass.
