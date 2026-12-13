@@ -91,7 +91,7 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 - **Print**: press `⌘P` / `Ctrl+P`, or open [`?print`](./?print). Slide scripts do not run, and all steps show.
 - **Embed**: see the [next slide](#4).
 
-More: [PDF](https://github.com/fand/glide#pdf-export).
+See also: [PDF export](https://github.com/fand/glide#pdf-export) in the README.
 
 ---
 <!-- layout: two-column -->
@@ -110,7 +110,7 @@ Add `?embed` to the deck URL and put it in an iframe:
 - Click the deck first to use the keys.
 - `#N` picks the first slide: `?embed#5`.
 
-More: [embed](https://github.com/fand/glide#embed-in-a-page).
+See also: [Embed in a page](https://github.com/fand/glide#embed-in-a-page) in the README.
 
 |||
 
@@ -309,7 +309,7 @@ This slide came in with `melt`, the `pixelsort` above.
 | `pixel_stretch`, `slit_scan` | |
 | `tile` | Direction, `hex` or `square`, tile count: `tile left square 8` |
 
-Unknown names fall back to `crossfade`. [What each one does](https://github.com/fand/glide#transitions).
+Unknown names fall back to `crossfade`. See also: [what each transition does](https://github.com/fand/glide#transitions).
 
 ---
 <!-- transition: wipe -->
@@ -366,6 +366,8 @@ A slide can hold a `<script>`. It runs each time the slide shows. `Glide.current
 </script>
 ```
 
+See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.md), [What the GPU stage can show](https://github.com/fand/glide#what-the-gpu-stage-can-show).
+
 |||
 
 <canvas width="320" height="320" class="docs-demo"></canvas>
@@ -387,8 +389,8 @@ A slide can hold a `<script>`. It runs each time the slide shows. `Glide.current
 </script>
 
 - `Glide.onUnmount()` runs when the slide leaves.
-- `script:` in the frontmatter runs files once for the deck. [More](https://github.com/fand/glide/blob/main/docs/scripts.md).
-- Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not. [More](https://github.com/fand/glide#what-the-gpu-stage-can-show).
+- `script:` in the frontmatter runs files once for the deck.
+- Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not.
 
 ---
 
@@ -415,7 +417,7 @@ A slide can hold a `<script>`. It runs each time the slide shows. `Glide.current
 - URLs resolve against the markdown's folder. `glide build` copies the local files the page loads.
 - The template is on the page in print and PDF too. Hide overlays with `html.glide-print` and `@media print`.
 
-More: [template guide](https://github.com/fand/glide/blob/main/docs/template.md).
+See also: [HTML template guide](https://github.com/fand/glide/blob/main/docs/template.md).
 
 ---
 
@@ -456,7 +458,7 @@ deck.on("change", ({ from, to }) => {});
 | `on(name, fn)` | Listen for `transition`, `change` or `step` |
 | `destroy()` | Remove the deck |
 
-More: [events](https://github.com/fand/glide/blob/main/docs/scripts.md#events), [ready](https://github.com/fand/glide#ready), [registerTransition](https://github.com/fand/glide#custom-transitions).
+See also: [Events](https://github.com/fand/glide/blob/main/docs/scripts.md#events), [Ready](https://github.com/fand/glide#ready), [Custom transitions](https://github.com/fand/glide#custom-transitions).
 
 ---
 <!-- layout: center -->
