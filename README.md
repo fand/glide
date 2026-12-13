@@ -322,7 +322,7 @@ script:
 - `.mjs` loads as a module. If its default export is a function, glide calls it with the deck. A returned function runs on `deck.destroy()`.
 - If the default export returns a promise (an `async` function), the next script and [`deck.ready`](#ready) wait for it. Use it for set-up that must be done before the deck counts as ready, e.g. a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
 - Module scripts do not load on `file://`. Serve the folder over http.
-- `glide build` copies them like `css:`.
+- `glide build` copies them like `css:`. It does not follow `import`, so the files a script imports are not copied. See [Files a script imports](docs/template.md#files-a-script-imports).
 
 #### Events
 

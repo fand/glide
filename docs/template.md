@@ -191,6 +191,25 @@ Local files the template loads are copied like `css:` and `script:` files:
 - `<a href>` is a link, not a file the page loads, so it is not copied.
 - URLs inside inline `<style>` or `<script>`, CSS `url()` in an external stylesheet, and `import` in a module are not followed. Reference those files from the template or the markdown, or keep them next to the md by hand.
 
+### Files a script imports
+
+`glide build` copies the scripts you name (`script:` in the frontmatter, `<script src>` in the template), not the files they `import`. The dev server serves the whole folder, so a deck can work in `glide slide.md` and miss files after `glide build`. Pick one:
+
+- List every file under `script:`. Files inside the md's folder keep their paths, so imports between them still work.
+- Bundle them into one file before `glide build` and name that file, e.g. `esbuild main.mjs --bundle --format=esm --outfile=deck.mjs`.
+- Import from a URL. An import map in the template gives it a short name:
+
+```html
+<head>
+  <script type="importmap">
+    { "imports": { "three": "https://esm.sh/three" } }
+  </script>
+  <meta name="glide">
+</head>
+```
+
+Put the import map in `<head>`, so it comes before any module. glide does not read it: a local file it points to is not copied either.
+
 ## Paths
 
 URLs in the template resolve against the **page**, which is the md's folder, not the template's folder. If the template is `templates/page.html` and the favicon is next to the md, write `./favicon.png`, not `../favicon.png`.
