@@ -4,7 +4,7 @@ name: Docs preview
 # Worker as a preview version with the alias `pr-<number>`.
 #
 # Needs repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit) and
-# CLOUDFLARE_ACCOUNT_ID. Run `npx wrangler deploy` once to create the Worker.
+# CLOUDFLARE_ACCOUNT_ID. The Worker is created on the first run.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -33,6 +33,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node dist/cli.js build -o _site docs/index.md
+
+      # `versions upload` needs an existing Worker: create it on the first run.
+      - name: Create Worker if missing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/glide-docs/settings")
+          echo "glide-docs settings: HTTP $status"
+          if [ "$status" = 404 ]; then
+            npx -y wrangler@4 deploy
+          fi
 
       - id: wrangler
         uses: cloudflare/wrangler-action@v3
