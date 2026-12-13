@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta name="glide">
+    <!-- No favicon file yet; an empty one stops the /favicon.ico 404. -->
+    <link rel="icon" href="data:,">
+    <meta name="theme-color" content="#1e1e2e">
+    <style>
+      /* Catppuccin Mocha, a bit darker than the slides. Sizes in px: the deck's rem follows the window. */
+      #docs-nav {
+        --nav-w: 260px;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10;
+        box-sizing: border-box;
+        width: var(--nav-w);
+        padding: 20px 0 32px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #45475a transparent;
+        background: #181825;
+        border-right: 1px solid #313244;
+        color: #a6adc8;
+        font: 14px/1.4 Inter, Avenir, "Helvetica Neue", Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #docs-nav .brand {
+        display: block;
+        margin: 0 20px 16px;
+        color: #cba6f7;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-decoration: none;
+      }
+      #docs-nav h2 {
+        margin: 18px 20px 6px;
+        color: #6c7086;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      #docs-nav ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #docs-nav li a {
+        display: block;
+        padding: 5px 20px 5px 17px;
+        border-left: 3px solid transparent;
+        color: #a6adc8;
+        text-decoration: none;
+      }
+      #docs-nav li a:hover {
+        background: #1e1e2e;
+        color: #cdd6f4;
+      }
+      #docs-nav li a[aria-current="page"] {
+        border-left-color: #cba6f7;
+        background: #313244;
+        color: #cdd6f4;
+        font-weight: 600;
+      }
+      #docs-nav a:focus-visible,
+      #docs-menu:focus-visible {
+        outline: 2px solid #89b4fa;
+        outline-offset: -2px;
+      }
+
+      #docs-menu,
+      #docs-backdrop {
+        display: none;
+      }
+
+      /* Narrow window: the menu is a drawer, opened by the button. */
+      @media (max-width: 1099px) {
+        #docs-menu {
+          position: fixed;
+          top: 10px;
+          left: 10px;
+          z-index: 11;
+          display: grid;
+          place-items: center;
+          width: 40px;
+          height: 40px;
+          padding: 0;
+          border: 1px solid #313244;
+          border-radius: 8px;
+          background: #181825cc;
+          color: #cdd6f4;
+          cursor: pointer;
+        }
+        #docs-menu svg {
+          width: 20px;
+          height: 20px;
+        }
+        #docs-nav {
+          --nav-w: min(280px, 85vw);
+          padding-top: 64px;
+          transform: translateX(-100%);
+          visibility: hidden;
+          transition: transform 0.2s ease, visibility 0s 0.2s;
+        }
+        #docs-nav.open {
+          transform: none;
+          visibility: visible;
+          transition: transform 0.2s ease;
+        }
+        #docs-backdrop.open {
+          position: fixed;
+          inset: 0;
+          z-index: 9;
+          display: block;
+          background: #11111b99;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #docs-nav,
+        #docs-nav.open {
+          transition: none;
+        }
+      }
+
+      /* Print and PDF show every slide; no menu there. */
+      html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop),
+      :is(#docs-nav, #docs-menu, #docs-backdrop)[hidden] {
+        display: none;
+      }
+      @media print {
+        #docs-nav, #docs-menu, #docs-backdrop { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <button id="docs-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="docs-nav">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div id="docs-backdrop"></div>
+    <!-- data-glide-interactive: the deck ignores keys while focus is in the menu. -->
+    <nav id="docs-nav" aria-label="Docs" data-glide-interactive></nav>
+
+    <div id="glide-root"></div>
+
+    <script>
+      (() => {
+        const nav = document.getElementById("docs-nav");
+        const button = document.getElementById("docs-menu");
+        const backdrop = document.getElementById("docs-backdrop");
+
+        if (glide.print) {
+          nav.hidden = button.hidden = backdrop.hidden = true;
+          return;
+        }
+
+        // The first h1 / h2 of a slide. Parse in a <template>, so scripts and images do not run or load.
+        const tpl = document.createElement("template");
+        const headingOf = (s) => {
+          for (const html of [s.htmlHead, s.html]) {
+            if (!html) continue;
+            tpl.innerHTML = html;
+            const h = tpl.content.querySelector("h1, h2");
+            if (h) return h.textContent.trim();
+          }
+          return "";
+        };
+
+        // Build the menu: one group per run of slides with the same section.
+        const brand = document.createElement("a");
+        brand.className = "brand";
+        brand.href = "#1";
+        brand.textContent = "GLIDE";
+        nav.append(brand);
+
+        const links = []; // [slide index, <a>], in slide order
+        let list = null;
+        let section;
+        glide.slides.forEach((s, i) => {
+          const text = s.hidden ? "" : headingOf(s);
+          if (!text) return;
+          if (!list || s.section !== section) {
+            section = s.section;
+            if (section) {
+              const h = document.createElement("h2");
+              h.textContent = section;
+              nav.append(h);
+            }
+            list = document.createElement("ul");
+            nav.append(list);
+          }
+          const a = document.createElement("a");
+          a.href = `#${i + 1}`;
+          a.textContent = text;
+          a.dataset.slide = i;
+          const li = document.createElement("li");
+          li.append(a);
+          list.append(li);
+          links.push([i, a]);
+        });
+
+        // Highlight the link of slide `i`, or of the last linked slide before it.
+        let currentLink = null;
+        const highlight = (i) => {
+          let link = null;
+          for (const [j, a] of links) {
+            if (j > i) break;
+            link = a;
+          }
+          if (link === currentLink) return;
+          currentLink?.removeAttribute("aria-current");
+          currentLink = link;
+          if (!link) return;
+          link.setAttribute("aria-current", "page");
+          reveal(link);
+        };
+
+        // Scroll only the menu to the link, never the page.
+        const reveal = (link) => {
+          const top = link.offsetTop;
+          const bottom = top + link.offsetHeight;
+          if (top < nav.scrollTop + 40) nav.scrollTop = top - 40;
+          else if (bottom > nav.scrollTop + nav.clientHeight - 40) nav.scrollTop = bottom - nav.clientHeight + 40;
+        };
+
+        const narrow = matchMedia("(max-width: 1099px)");
+        const isOpen = () => nav.classList.contains("open");
+        const setOpen = (open, focus = true) => {
+          nav.classList.toggle("open", open);
+          backdrop.classList.toggle("open", open);
+          button.setAttribute("aria-expanded", String(open));
+          if (open) {
+            if (currentLink) reveal(currentLink);
+            if (focus) (currentLink ?? nav.querySelector("a"))?.focus({ preventScroll: true });
+          } else if (focus && nav.contains(document.activeElement)) {
+            button.focus();
+          }
+        };
+
+        nav.addEventListener("click", (e) => {
+          const a = e.target.closest("a");
+          if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          const i = a.dataset.slide === undefined ? 0 : Number(a.dataset.slide);
+          highlight(i);
+          glide.goto(i);
+          if (isOpen()) setOpen(false, e.detail === 0);
+          // After a mouse click, give the keys back to the deck.
+          if (e.detail > 0) a.blur();
+        });
+        button.addEventListener("click", () => setOpen(!isOpen()));
+        backdrop.addEventListener("click", () => setOpen(false));
+        window.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          if (isOpen()) {
+            setOpen(false);
+            e.preventDefault();
+          } else if (nav.contains(document.activeElement)) {
+            document.activeElement.blur();
+          }
+        });
+        // Back to a wide window: the drawer state does not apply.
+        narrow.addEventListener("change", () => setOpen(false, false));
+
+        highlight(glide.current);
+        glide.on("change", ({ to }) => highlight(to));
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,41 @@
+/* Styles for the docs deck. The menu itself is styled in page.html. */
+
+/* Wide window: the menu sits over the left margin. Give every layout the same
+   side padding, wider than the menu, so the content stays centered in the
+   window and never goes under the menu. Only the live deck (#glide), not the
+   print view. Keep the breakpoint in sync with page.html. */
+@media (min-width: 1100px) {
+  #glide {
+    --side: max(12.5%, 300px);
+  }
+  #glide .slide.layout-normal,
+  #glide .slide.layout-center,
+  #glide .slide.layout-two-column {
+    padding-left: var(--side);
+    padding-right: var(--side);
+  }
+  /* The menu shows the section. */
+  #overlay .section-label {
+    display: none;
+  }
+}
+
+/* Narrow window: keep the top of the slide clear of the menu button
+   (40px at top: 10px, see page.html). */
+@media (max-width: 1099px) {
+  #glide .slide {
+    padding-top: max(2rem, 60px);
+  }
+}
+
+/* Long code and tables: a bit smaller, so one topic fits one slide. */
+.slide pre code.hljs {
+  font-size: calc(0.6rem * var(--code-scale, 1));
+}
+.slide table {
+  font-size: 0.75em;
+}
+.slide th,
+.slide td {
+  padding: 0.25rem 0.7rem;
+}
