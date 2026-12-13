@@ -10,6 +10,8 @@ export type {
   StepDetail,
   StepHandler,
   DeckScript,
+  DeckEvents,
+  TransitionDetail,
 } from "./deck.ts";
 export { parse } from "./parse.ts";
 export type { ParsedDeck, Slide, StepDefaults } from "./parse.ts";

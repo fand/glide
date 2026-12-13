@@ -1,5 +1,6 @@
 import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
-import type { Deck, StepContext } from "./deck.ts";
+import type { Deck, DeckEvents, StepContext } from "./deck.ts";
+import type { Emitter } from "./events.ts";
 import { staticClone } from "./clone.ts";
 import { parseTransition, type Transition } from "./frontmatter.ts";
 import { parseStep } from "./steps.ts";
@@ -138,6 +139,8 @@ function stepTransition(deck: Deck, els: HTMLElement[]): { t: Transition; durati
  */
 export async function attachTransitions(
   deck: Deck,
+  // Unused until the `transition` event is wired.
+  _emit: Emitter<DeckEvents>["emit"],
   local: TransitionMap = new Map(),
 ): Promise<Transitions> {
   const hic = supportsHtmlInCanvas();

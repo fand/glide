@@ -61,6 +61,8 @@ Rules:
   So a transition is over at the next `transition` or `change`.
 - `change.from` is the slide of the last `change` (the start slide before the
   first one). In the case above it is A.
+- Every burst of navigation ends in one `change`. A → B → A fast gives
+  `change` with `from === to` (A); `direction` is then the last move's.
 - `change.step` is `deck.step` when it fires.
 - `deck.current` and the hash change before either event, as today.
 - The first slide fires nothing; use `deck.ready`.

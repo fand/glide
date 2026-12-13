@@ -4,9 +4,9 @@
  * The deck tracks what it waits for (styles, fonts, media, deck scripts, the
  * GPU stage) with `when()`. Once all of it has settled, and two frames later
  * so the last DOM change is painted, it marks the deck:
- * `#glide[data-ready]`, `<html data-glide-ready="1">` (what `glide pdf` waits
- * for) and a `glide:ready` event. Failures count as settled: a broken image
- * must not hold the deck back forever.
+ * `#glide[data-ready]` and `<html data-glide-ready="1">` (what `glide pdf`
+ * waits for). Failures count as settled: a broken image must not hold the
+ * deck back forever.
  *
  * `abort()` (on `deck.destroy()` before that) rejects with an AbortError. The
  * promise is marked as handled, like `Animation.ready`, so a page that never
@@ -49,7 +49,6 @@ export function createReady(frame: Frame = nextFrame): ReadyState {
           state = "ready";
           el.dataset.ready = "";
           document.documentElement.dataset.glideReady = "1";
-          el.dispatchEvent(new CustomEvent("glide:ready", { bubbles: true }));
           resolve();
         });
     },
