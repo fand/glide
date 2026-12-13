@@ -71,12 +71,54 @@
 /* The live canvas demo. */
 .slide canvas.docs-demo {
   display: block;
-  width: 100%;
-  max-width: 240px;
+  width: 7rem;
   height: auto;
-  margin: 0 auto 1rem;
+  margin: 0 0 1rem;
   border-radius: 0.4rem;
   background: var(--code-bg);
+}
+
+/* The top slide: Markdown on the left, the result on the right, both in the
+   middle of the window. */
+#glide .slide.layout-two-column:has(h1) {
+  align-items: center;
+  --code-scale: 1.5;
+}
+
+/* Embedded (?embed): the window is small, so scale the text with it, like a
+   plain glide deck. :root beats the narrow-window rule above. */
+html:root:has(#glide.embed) {
+  font-size: min(2.2vw, 3.9dvh);
+}
+#glide.embed .slide.layout-two-column {
+  grid-template-columns: 1fr 1fr;
+}
+#glide.embed .slide.layout-two-column > .col:first-child,
+#glide.embed .slide.layout-two-column > .col:first-child + .col {
+  grid-row: 1 / -1;
+}
+#glide.embed .slide {
+  padding-top: 2rem;
+}
+#glide.embed .slide pre code.hljs {
+  font-size: calc(0.6rem * var(--code-scale, 1));
+}
+#glide.embed .slide :not(pre) > code {
+  font-size: 0.85em;
+}
+#glide.embed .slide table {
+  display: table;
+  font-size: 0.75em;
+}
+
+/* The embedded deck on the Embed slide. */
+.slide iframe.docs-embed {
+  display: block;
+  width: min(100%, 22rem);
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
 }
 
 /* No ligatures: `<!--` and `-->` must read as typed. */
@@ -87,11 +129,6 @@
   text-align: left;
 }
 
-/* The canvas demo slide: more room for the code. */
-#glide .slide.layout-two-column:has(canvas.docs-demo) {
-  grid-template-columns: 3fr 2fr;
-}
-
 /* Phones: one column, so code and the canvas demo fit; smaller headings. */
 @media (max-width: 599px) {
   #glide .slide h1 {
@@ -100,8 +137,7 @@
   #glide .slide h2 {
     font-size: 1.6rem;
   }
-  #glide .slide.layout-two-column,
-  #glide .slide.layout-two-column:has(canvas.docs-demo) {
+  #glide .slide.layout-two-column {
     grid-template-columns: minmax(0, 1fr);
   }
   #glide .slide.layout-two-column > .col {

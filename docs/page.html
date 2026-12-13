@@ -213,7 +213,8 @@
         const button = document.getElementById("docs-menu");
         const backdrop = document.getElementById("docs-backdrop");
 
-        if (glide.print) {
+        // No menu in print, or when the deck is embedded (?embed).
+        if (glide.print || glide.embed) {
           nav.hidden = button.hidden = backdrop.hidden = true;
           return;
         }
@@ -221,7 +222,7 @@
         // The first h1 / h2 of a slide. Parse in a <template>, so scripts and images do not run or load.
         const tpl = document.createElement("template");
         const headingOf = (s) => {
-          for (const html of [s.htmlHead, s.html]) {
+          for (const html of [s.htmlHead, s.html, s.htmlRight]) {
             if (!html) continue;
             tpl.innerHTML = html;
             const h = tpl.content.querySelector("h1, h2");
