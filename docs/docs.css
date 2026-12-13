@@ -241,7 +241,7 @@ body.docs-preview #docs-veil { z-index: 5; }
   color: var(--code-fg);
 }
 
-/* Navigation stays outside the captured slide, including the translucent surface. */
+/* Navigation sits directly on the shared glass background. */
 
 #docs-nav {
   position: fixed;
@@ -255,11 +255,7 @@ body.docs-preview #docs-veil { z-index: 5; }
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: blur(18px);
-  color: var(--muted);
+  color: color-mix(in srgb, var(--fg) 35%, var(--muted));
   font: 15px/1.4 Inter, Avenir, "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -439,11 +435,8 @@ body.docs-preview #docs-veil { z-index: 5; }
     inset: 0 auto 0 0;
     width: min(300px, 85vw);
     padding-top: 76px;
-    border-radius: 0 20px 20px 0;
-    background: var(--bg);
     transform: translateX(-100%);
     visibility: hidden;
-    transition: transform .2s ease, visibility 0s .2s;
   }
   #docs-nav.open {
     transform: none;
@@ -462,12 +455,15 @@ body.docs-preview #docs-veil { z-index: 5; }
     box-sizing: border-box;
     font-size: 16px;
   }
+  /* Keep slide text behind the glass while the mobile menu is open. */
+  #docs-veil:has(~ #docs-nav.open) {
+    z-index: 5;
+  }
   #docs-backdrop.open {
     position: fixed;
     inset: 0;
     z-index: 9;
     display: block;
-    background: rgb(10 28 48 / .3);
   }
 }
 
