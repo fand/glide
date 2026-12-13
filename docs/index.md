@@ -94,25 +94,15 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 See also: [PDF export](https://github.com/fand/glide#pdf-export) in the README.
 
 ---
-<!-- layout: two-column -->
 
 ## Embed
 
 Add `?embed` to the deck URL and put it in an iframe:
 
 ```html
-<iframe src="https://amagi.dev/glide/?embed"
-  style="width:100%;aspect-ratio:16/9;border:0"
+<iframe src="https://amagi.dev/glide/?embed" style="width:100%;aspect-ratio:16/9;border:0"
   loading="lazy" allowfullscreen></iframe>
 ```
-
-- The bar at the bottom right has prev / next, fullscreen and a link to the full deck.
-- Click the deck first to use the keys.
-- `#N` picks the first slide: `?embed#5`.
-
-See also: [Embed in a page](https://github.com/fand/glide#embed-in-a-page) in the README.
-
-|||
 
 This deck, embedded:
 
@@ -121,6 +111,11 @@ This deck, embedded:
   // Set here, not in the markup: glide build would look for a file to copy.
   Glide.currentSlide().querySelector("iframe").src = "./?embed";
 </script>
+
+- The bar at the bottom right has prev / next, fullscreen and a link to the full deck.
+- Click the deck first to use the keys. `#N` picks the first slide: `?embed#5`.
+
+See also: [Embed in a page](https://github.com/fand/glide#embed-in-a-page) in the README.
 
 ---
 <!-- section: Markdown -->
@@ -182,14 +177,11 @@ Comments at the top of a slide, e.g. `<!-- hide -->`. They beat the frontmatter.
 | `gpu: false` | Keep the slide out of the [GPU stage](#14) |
 
 ---
-<!-- layout: two-column -->
 <!-- theme: mocha -->
 
 ## Layouts and themes
 
-**Layouts**: `normal` (default), `center`, `two-column`.
-
-This slide uses `two-column`. `|||` splits left and right:
+**Layouts**: `normal` (default), `center`, `two-column`. In `two-column`, `|||` splits left and right. The [first slide](#1) uses it.
 
 ```md
 <!-- layout: two-column -->
@@ -204,8 +196,6 @@ Right
 ```
 
 Headings at the top of the left side span both columns.
-
-|||
 
 **Themes**: this slide uses `mocha`, the default. The rest of this deck uses `latte`.
 
@@ -231,7 +221,6 @@ Headings at the top of the left side span both columns.
 - A focused text field takes the keys. Press `Esc` to give them back.
 
 ---
-<!-- layout: two-column -->
 
 ## Steps
 
@@ -245,7 +234,7 @@ Add `data-step` to HTML elements. `→` shows them one by one, then goes to the 
 </ul>
 ```
 
-|||
+Press `→` to try it:
 
 <ul>
   <li data-step>One</li>
@@ -340,57 +329,48 @@ vec4 transition(vec2 uv, float t) {
 
 ---
 <!-- section: Advanced -->
-<!-- layout: two-column -->
 
 ## Scripts
 
-A slide can hold a `<script>`. It runs each time the slide shows. `Glide.currentSlide()` is its `<section>`.
+A slide can hold a `<script>`. It runs each time the slide shows.
 
 ```html
 <canvas width="320" height="320"></canvas>
 <script>
   const slide = Glide.currentSlide();
-  const ctx = slide.querySelector("canvas")
-    .getContext("2d");
+  const ctx = slide.querySelector("canvas").getContext("2d");
   const loop = (now) => {
     const a = now / 500;
     ctx.clearRect(0, 0, 320, 320);
     ctx.fillStyle = "#8839ef";
-    ctx.fillRect(140 + Math.cos(a) * 100,
-      140 + Math.sin(a) * 100, 40, 40);
+    ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
     raf = requestAnimationFrame(loop);
   };
   let raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() =>
-    cancelAnimationFrame(raf));
+  Glide.onUnmount(() => cancelAnimationFrame(raf));
 </script>
 ```
-
-See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.md), [What the GPU stage can show](https://github.com/fand/glide#what-the-gpu-stage-can-show).
-
-|||
 
 <canvas width="320" height="320" class="docs-demo"></canvas>
 <script>
   const slide = Glide.currentSlide();
-  const ctx = slide.querySelector("canvas")
-    .getContext("2d");
+  const ctx = slide.querySelector("canvas").getContext("2d");
   const loop = (now) => {
     const a = now / 500;
     ctx.clearRect(0, 0, 320, 320);
     ctx.fillStyle = "#8839ef";
-    ctx.fillRect(140 + Math.cos(a) * 100,
-      140 + Math.sin(a) * 100, 40, 40);
+    ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
     raf = requestAnimationFrame(loop);
   };
   let raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() =>
-    cancelAnimationFrame(raf));
+  Glide.onUnmount(() => cancelAnimationFrame(raf));
 </script>
 
-- `Glide.onUnmount()` runs when the slide leaves.
+- `Glide.currentSlide()` is this slide's `<section>`. `Glide.onUnmount()` runs when the slide leaves.
 - `script:` in the frontmatter runs files once for the deck.
 - Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not.
+
+See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.md), [What the GPU stage can show](https://github.com/fand/glide#what-the-gpu-stage-can-show).
 
 ---
 

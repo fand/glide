@@ -71,10 +71,9 @@
 /* The live canvas demo. */
 .slide canvas.docs-demo {
   display: block;
-  width: 100%;
-  max-width: 240px;
+  width: 7rem;
   height: auto;
-  margin: 0 auto 1rem;
+  margin: 0 0 1rem;
   border-radius: 0.4rem;
   background: var(--code-bg);
 }
@@ -115,8 +114,9 @@ html:root:has(#glide.embed) {
 /* The embedded deck on the Embed slide. */
 .slide iframe.docs-embed {
   display: block;
-  width: 100%;
+  width: min(100%, 22rem);
   aspect-ratio: 16 / 9;
+  margin-bottom: 1rem;
   border: 1px solid var(--border);
   border-radius: 0.4rem;
 }
@@ -129,11 +129,6 @@ html:root:has(#glide.embed) {
   text-align: left;
 }
 
-/* The canvas demo slide: more room for the code. */
-#glide .slide.layout-two-column:has(canvas.docs-demo) {
-  grid-template-columns: 3fr 2fr;
-}
-
 /* Phones: one column, so code and the canvas demo fit; smaller headings. */
 @media (max-width: 599px) {
   #glide .slide h1 {
@@ -142,8 +137,7 @@ html:root:has(#glide.embed) {
   #glide .slide h2 {
     font-size: 1.6rem;
   }
-  #glide .slide.layout-two-column,
-  #glide .slide.layout-two-column:has(canvas.docs-demo) {
+  #glide .slide.layout-two-column {
     grid-template-columns: minmax(0, 1fr);
   }
   #glide .slide.layout-two-column > .col {
