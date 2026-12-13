@@ -1,181 +1,538 @@
-/* Styles for the docs deck. The menu itself is styled in page.html. */
+/* Frosted glass lives outside the GPU capture, continuous across page changes. */
 
-/* Wide window: the menu sits over the left margin. Give every layout the same
-   side padding, wider than the menu, so the content stays centered in the
-   window and clear of the menu text (about 170px wide). Only the live deck (#glide), not the
-   print view. Keep the breakpoint in sync with page.html. */
+body.docs, .docs .theme-latte {
+  color-scheme: light;
+  --bg: #f5f9ff;
+  --fg: #142344;
+  --accent: #2056d9;
+  --link: #2056d9;
+  --muted: #60748e;
+  --border: #d8e4f1;
+  --code-bg: #fff;
+  --code-fg: #223554;
+  --docs-keyword: #7d42bd;
+  --docs-string: #267460;
+  --docs-number: #ad5525;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.docs, .docs .theme-latte {
+    color-scheme: dark;
+    --bg: #0b1c2d;
+    --fg: #e6f0fa;
+    --accent: #77d8ee;
+    --link: #8dc7ff;
+    --muted: #a0b3c8;
+    --border: #294359;
+    --code-bg: #11283b;
+    --code-fg: #deebf8;
+    --docs-keyword: #c3a2f3;
+    --docs-string: #9cddc2;
+    --docs-number: #f3bc8d;
+  }
+}
+
+body.docs {
+  background: var(--bg);
+}
+
+#docs-veil {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+/* A static color wash remains available without WebGL. */
+#docs-veil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--glass-tint, #78bff0) 18%, transparent), transparent 65%),
+    radial-gradient(ellipse at 30% 90%, color-mix(in srgb, var(--glass-tint-secondary, #a4dfe8) 12%, transparent), transparent 60%);
+}
+
+#docs-glass {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#docs-glass[hidden] { display: none; }
+
+body.docs-preview #docs-veil { z-index: 5; }
+
+.background-controls {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding: 16px 10px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.background-controls label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.background-controls select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+
+#docs-nav .background-controls button {
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#docs-nav .background-controls button:hover { color: var(--fg); }
+#docs-nav .background-controls button:disabled { cursor: default; }
+.background-controls :is(button, select):focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+
+#glide, #glide .slide {
+  background: transparent;
+}
+
+/* Use the space beside the navigation instead of equal left/right margins. */
+
 @media (min-width: 1100px) {
-  /* Docs have more text than a talk: smaller than glide's min(2.2vw, 3.9dvh).
-     The print view sets its own size on html.glide-print. */
   html {
-    font-size: min(1.5vw, 2.7dvh);
+    font-size: clamp(16px, min(1.4vw, 2.5dvh), 22px);
   }
-  #glide {
-    --side: max(12.5%, 270px);
+  #glide .slide:is(.layout-normal, .layout-center, .layout-two-column) {
+    padding: clamp(72px, 9dvh, 108px) clamp(40px, 6vw, 120px) 72px max(290px, 21vw);
   }
-  #glide .slide.layout-normal,
-  #glide .slide.layout-center,
-  #glide .slide.layout-two-column {
-    padding-left: var(--side);
-    padding-right: var(--side);
-  }
-  /* The menu shows the section. */
   #overlay .section-label {
     display: none;
   }
 }
 
-/* Narrow window: keep the top of the slide clear of the menu button
-   (40px at top: 10px, see page.html). */
-@media (max-width: 1099px) {
-  #glide .slide {
-    padding-top: max(2rem, 60px);
-  }
-  /* Readable text on phones and tablets. Slides may scroll there. */
-  html {
-    font-size: max(min(2.2vw, 3.9dvh), 16px);
-  }
-  /* Long code lines scroll inside the block. */
-  #glide .slide pre code.hljs {
-    font-size: max(0.8125rem, 13px);
-  }
-  #glide .slide :not(pre) > code {
-    font-size: max(0.85em, 13px);
-  }
-  #glide .slide table {
-    font-size: max(0.875em, 14px);
-  }
-  /* Long inline code must wrap: slides clip sideways overflow. */
-  #glide .slide :not(pre) > code {
-    overflow-wrap: anywhere;
-  }
-  /* Slides clip sideways overflow; let wide tables scroll instead. */
-  #glide .slide table {
-    display: block;
-    overflow-x: auto;
-  }
+.docs .slide h1, .docs .slide h2 {
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+  text-wrap: balance;
 }
 
-/* Long code and tables: a bit smaller, so one topic fits one slide. */
-.slide pre code.hljs {
-  font-size: calc(0.6rem * var(--code-scale, 1));
-}
-.slide table {
-  font-size: 0.75em;
-}
-.slide th,
-.slide td {
-  padding: 0.25rem 0.7rem;
+.docs .slide h1 {
+  font-size: 4rem;
 }
 
-/* The live canvas demo. */
-.slide canvas.docs-demo {
+.docs .slide h2 {
+  font-size: 2.6rem;
+}
+
+.docs .slide h3 {
+  letter-spacing: -.025em;
+}
+
+.docs .slide.layout-center > h1 {
+  font-size: clamp(4rem, 10vw, 8rem);
+}
+
+.docs .slide.layout-center > p {
+  max-width: 38em;
+}
+
+.docs .slide li {
+  margin-block: .2em;
+}
+
+.docs .slide a {
+  text-underline-offset: .2em;
+}
+
+.docs .slide code {
+  font-variant-ligatures: none;
+}
+
+.docs .slide pre code.hljs {
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: calc(.76rem * var(--code-scale, 1));
+  line-height: 1.55;
+}
+
+.docs .slide :not(pre) > code {
+  background: color-mix(in srgb, var(--link) 7%, var(--bg));
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.docs .slide table {
+  font-size: .83em;
+}
+
+.docs .slide th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.docs .slide th, .docs .slide td {
+  padding: .35rem .7rem;
+}
+
+.docs .slide canvas.docs-demo {
   display: block;
   width: 100%;
   max-width: 240px;
   height: auto;
   margin: 0 auto 1rem;
-  border-radius: 0.4rem;
+  border-radius: 14px;
   background: var(--code-bg);
 }
 
-/* No ligatures: `<!--` and `-->` must read as typed. */
-.slide code {
-  font-variant-ligatures: none;
-}
-.slide th {
-  text-align: left;
-}
-
-/* The canvas demo slide: more room for the code. */
 #glide .slide.layout-two-column:has(canvas.docs-demo) {
   grid-template-columns: 3fr 2fr;
 }
 
-/* Phones: one column, so code and the canvas demo fit; smaller headings. */
+/* Keep explicit theme examples intact; only the docs' latte code palette changes. */
+
+.docs .slide.theme-latte :is(.hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword,
+  .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_) {
+  color: var(--docs-keyword);
+}
+
+.docs .slide.theme-latte :is(.hljs-title, .hljs-title.class_, .hljs-title.function_,
+  .hljs-section, .hljs-built_in, .hljs-symbol, .hljs-bullet) {
+  color: var(--link);
+}
+
+.docs .slide.theme-latte :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta,
+  .hljs-number, .hljs-operator, .hljs-variable, .hljs-selector-attr,
+  .hljs-selector-class, .hljs-selector-id) {
+  color: var(--docs-number);
+}
+
+.docs .slide.theme-latte :is(.hljs-regexp, .hljs-string, .hljs-meta .hljs-string) {
+  color: var(--docs-string);
+}
+
+.docs .slide.theme-latte :is(.hljs-comment, .hljs-code, .hljs-formula) {
+  color: var(--muted);
+}
+
+.docs .slide.theme-latte :is(.hljs-name, .hljs-quote, .hljs-selector-tag, .hljs-selector-pseudo) {
+  color: var(--docs-keyword);
+}
+
+.docs .slide.theme-latte :is(.hljs-subst, .hljs-emphasis, .hljs-strong) {
+  color: var(--code-fg);
+}
+
+/* Navigation stays outside the captured slide, including the translucent surface. */
+
+#docs-nav {
+  position: fixed;
+  inset: 20px auto 20px 20px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 232px;
+  padding: 30px 12px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: blur(18px);
+  color: var(--muted);
+  font: 15px/1.4 Inter, Avenir, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#docs-nav .brand {
+  margin: 0 14px 30px;
+  color: var(--fg);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+
+#docs-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#docs-nav > ul {
+  margin-bottom: 24px;
+}
+
+#docs-nav a {
+  display: block;
+  border-left: 2px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: color .2s, background .2s;
+}
+
+#docs-nav a:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--link) 5%, transparent);
+}
+
+#docs-nav a:focus-visible, #docs-menu:focus-visible, #docs-nav .motion-toggle:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+#docs-nav .section {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px 9px 8px;
+}
+
+#docs-nav .chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  transition: transform .2s;
+}
+
+#docs-nav .section[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+#docs-nav .section.current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#docs-nav .section.current[aria-expanded="false"] {
+  border-left-color: var(--accent);
+}
+
+#docs-nav .pages-box {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows .2s ease, visibility 0s .2s;
+}
+
+#docs-nav .expanded > .pages-box {
+  grid-template-rows: 1fr;
+  visibility: inherit;
+  transition: grid-template-rows .2s ease;
+}
+
+#docs-nav .pages {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#docs-nav .pages a {
+  padding: 6px 10px 6px 29px;
+  font-size: 13px;
+}
+
+#docs-nav .pages li:last-child a {
+  margin-bottom: 10px;
+}
+
+#docs-nav .pages a[aria-current="page"] {
+  border-left-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--link) 6%, transparent);
+  font-weight: 600;
+}
+
+#docs-nav .motion-toggle {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#docs-nav .motion-toggle:hover {
+  color: var(--fg);
+}
+
+#docs-menu, #docs-backdrop {
+  display: none;
+}
+
+#overlay .header, #overlay .counter {
+  font-size: 14px;
+}
+
+#overlay .header {
+  top: 25px;
+  right: 32px;
+}
+
+#overlay .counter {
+  bottom: 25px;
+  right: 32px;
+}
+
+@media (max-width: 1099px) {
+  html {
+    font-size: clamp(16px, 2vw, 20px);
+  }
+  #glide .slide:is(.layout-normal, .layout-center, .layout-two-column) {
+    padding: 80px 6% 64px;
+  }
+  #glide .slide pre code.hljs {
+    font-size: max(calc(.76rem * var(--code-scale, 1)), 13px);
+  }
+  #glide .slide :not(pre) > code {
+    font-size: max(.85em, 13px);
+  }
+  #glide .slide table {
+    display: block;
+    overflow-x: auto;
+    font-size: max(.83em, 14px);
+  }
+  #docs-menu {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 11;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  #docs-menu svg {
+    width: 20px;
+    height: 20px;
+  }
+  #docs-nav {
+    inset: 0 auto 0 0;
+    width: min(300px, 85vw);
+    padding-top: 76px;
+    border-radius: 0 20px 20px 0;
+    background: var(--bg);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform .2s ease, visibility 0s .2s;
+  }
+  #docs-nav.open {
+    transform: none;
+    visibility: visible;
+    transition: transform .2s ease;
+  }
+  #docs-nav .section {
+    min-height: 48px;
+    box-sizing: border-box;
+    font-size: 18px;
+  }
+  #docs-nav .pages a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+  #docs-backdrop.open {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    display: block;
+    background: rgb(10 28 48 / .3);
+  }
+}
+
 @media (max-width: 599px) {
   #glide .slide h1 {
-    font-size: 2rem;
+    font-size: 2.5rem;
   }
   #glide .slide h2 {
-    font-size: 1.6rem;
+    font-size: 2rem;
   }
-  #glide .slide.layout-two-column,
-  #glide .slide.layout-two-column:has(canvas.docs-demo) {
+  #glide .slide.layout-center > h1 {
+    font-size: 4rem;
+  }
+  #glide .slide.layout-two-column, #glide .slide.layout-two-column:has(canvas.docs-demo) {
     grid-template-columns: minmax(0, 1fr);
   }
   #glide .slide.layout-two-column > .col {
     grid-row: auto;
   }
+  #glide .slide pre code.hljs {
+    padding: .8rem;
+  }
+  #overlay .header {
+    right: 20px;
+  }
 }
 
-/* Print / PDF pages are 1280x720 (the printSize default). glide sizes text
-   for a talk there (about 28px); use the smaller docs size so pages fit
-   without being scaled down. :root beats glide's html.glide-print rule. */
+@media (prefers-reduced-motion: reduce) {
+  #docs-nav .motion-toggle {
+    display: none;
+  }
+  #docs-nav, #docs-nav.open, #docs-nav a, #docs-nav .chevron,
+  #docs-nav .pages-box, #docs-nav .expanded > .pages-box {
+    transition: none;
+  }
+}
+
+/* PDF remains light and plain regardless of system appearance. */
+
 html.glide-print:root {
   font-size: 20px;
 }
 
-/* Light code on latte. glide keeps code dark on every theme (one
-   highlight.js style); the docs are all latte, so use Catppuccin Latte
-   colors for code here. */
-.slide.theme-latte {
-  --code-bg: #e6e9ef;
-  --code-fg: #4c4f69;
+html.glide-print .docs .theme-latte {
+  color-scheme: light;
+  --bg: #fff;
+  --fg: #142344;
+  --accent: #2056d9;
+  --link: #2056d9;
+  --muted: #60748e;
+  --border: #d8e4f1;
+  --code-bg: #fff;
+  --code-fg: #223554;
+  --docs-keyword: #7d42bd;
+  --docs-string: #267460;
+  --docs-number: #ad5525;
 }
-.slide.theme-latte :not(pre) > code {
-  background: #dce0e8;
+
+html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop, #docs-veil),
+:is(#docs-nav, #docs-menu, #docs-backdrop, #docs-veil)[hidden] {
+  display: none;
 }
-.slide.theme-latte .hljs-doctag,
-.slide.theme-latte .hljs-keyword,
-.slide.theme-latte .hljs-meta .hljs-keyword,
-.slide.theme-latte .hljs-template-tag,
-.slide.theme-latte .hljs-template-variable,
-.slide.theme-latte .hljs-type,
-.slide.theme-latte .hljs-variable.language_ {
-  color: #8839ef;
-}
-.slide.theme-latte .hljs-title,
-.slide.theme-latte .hljs-title.class_,
-.slide.theme-latte .hljs-title.function_,
-.slide.theme-latte .hljs-section {
-  color: #1e66f5;
-}
-.slide.theme-latte .hljs-attr,
-.slide.theme-latte .hljs-attribute,
-.slide.theme-latte .hljs-literal,
-.slide.theme-latte .hljs-meta,
-.slide.theme-latte .hljs-number,
-.slide.theme-latte .hljs-operator,
-.slide.theme-latte .hljs-variable,
-.slide.theme-latte .hljs-selector-attr,
-.slide.theme-latte .hljs-selector-class,
-.slide.theme-latte .hljs-selector-id {
-  color: #fe640b;
-}
-.slide.theme-latte .hljs-regexp,
-.slide.theme-latte .hljs-string,
-.slide.theme-latte .hljs-meta .hljs-string {
-  color: #40a02b;
-}
-.slide.theme-latte .hljs-built_in,
-.slide.theme-latte .hljs-symbol,
-.slide.theme-latte .hljs-bullet {
-  color: #df8e1d;
-}
-.slide.theme-latte .hljs-comment,
-.slide.theme-latte .hljs-code,
-.slide.theme-latte .hljs-formula {
-  color: #8c8fa1;
-}
-.slide.theme-latte .hljs-name,
-.slide.theme-latte .hljs-quote,
-.slide.theme-latte .hljs-selector-tag,
-.slide.theme-latte .hljs-selector-pseudo {
-  color: #d20f39;
-}
-.slide.theme-latte .hljs-subst,
-.slide.theme-latte .hljs-emphasis,
-.slide.theme-latte .hljs-strong {
-  color: #4c4f69;
+
+@media print {
+  #docs-nav, #docs-menu, #docs-backdrop, #docs-veil {
+    display: none;
+  }
 }
