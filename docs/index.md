@@ -1,9 +1,9 @@
 ---
 title: glide docs
 lang: en
-theme: mocha
+theme: latte
 transition: crossfade
-duration: 0.4
+duration: 0.2
 template: ./page.html
 css: ./docs.css
 header:
@@ -285,11 +285,11 @@ Headings at the top of the left side span both columns, like the title above.
 To keep a heading in the left column, put text before it.
 
 ---
-<!-- theme: latte -->
+<!-- theme: mocha -->
 
 ## Themes
 
-This slide uses `<!-- theme: latte -->`.
+This slide uses `<!-- theme: mocha -->`. The rest of this deck uses `latte`.
 
 - Catppuccin: `mocha` (default), `macchiato`, `frappe`, `latte`
 - glide v1 colors: `red_white`, `red_black`, `blue_white`, `blue_black`, `yellow_white`, `yellow_black`, `green_white`, `green_black`, `black_white`, `black_red`
@@ -626,7 +626,7 @@ Every slide is plain HTML, so it can hold video, iframes, canvases, forms and it
   const loop = (now) => {
     const a = now / 500;
     ctx.clearRect(0, 0, 320, 320);
-    ctx.fillStyle = "#cba6f7";
+    ctx.fillStyle = "#8839ef";
     ctx.fillRect(140 + Math.cos(a) * 100,
       140 + Math.sin(a) * 100, 40, 40);
     raf = requestAnimationFrame(loop);
@@ -647,7 +647,7 @@ Every slide is plain HTML, so it can hold video, iframes, canvases, forms and it
   const loop = (now) => {
     const a = now / 500;
     ctx.clearRect(0, 0, 320, 320);
-    ctx.fillStyle = "#cba6f7";
+    ctx.fillStyle = "#8839ef";
     ctx.fillRect(140 + Math.cos(a) * 100,
       140 + Math.sin(a) * 100, 40, 40);
     raf = requestAnimationFrame(loop);

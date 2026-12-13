@@ -26,50 +26,48 @@ behavior only; check `src/` when the README is unclear. Do not document TODO ite
 
 ## Template
 
-### Desktop (wide window, e.g. `min-width: 900px`)
+### Desktop (window ≥ 1100px)
 
-- Sidebar: `position: fixed`, left, full height, about 260px, above the deck (`z-index`).
-  It scrolls by itself when the menu is long.
-- The slide content stays in the center of the window: `docs.css` gives the
-  slides the same side padding left and right, at least the sidebar width
-  (e.g. `padding-inline: max(12.5%, 300px)`), for every layout. The sidebar
-  covers only the empty left margin. Transitions still run over the whole window.
-- Move or hide what the sidebar would cover: the section label at the bottom
-  left (`.section-label`). The sidebar already shows the section, so hide it.
+- Menu: `position: fixed`, left, full height, 240px, above the deck (`z-index`).
+  No background, no border: its text sits on the slide. It scrolls by itself
+  (not the page) when an open section is long.
+- The slide content stays in the center of the window: `docs.css` gives every
+  layout the same side padding, `max(12.5%, 270px)`, so content is clear of the
+  menu text. Transitions still run over the whole window.
+- Hide the section label at the bottom left (`.section-label`); the menu shows it.
 
 ### Mobile (narrow window)
 
-- No sidebar. A hamburger button, fixed at the top left, opens the menu as a
-  drawer over the deck. A click on a link, on the backdrop, or `Esc` closes it.
-- Slides use the normal padding.
+- A hamburger button, fixed at the top left, opens the menu as a drawer (with a
+  background) over the deck. A page link, the backdrop or `Esc` closes it; a
+  section row keeps it open.
+- Slides use the normal padding, body text at least 16px, rows at least 44px.
 - The button has `aria-expanded` and `aria-controls`; the drawer is a `<nav>`.
 
-### Menu
+### Menu: a tree
 
-- Built by a script below `#glide-root` from the deck, not written by hand:
-  - group title = the slide's `data-section` (`<!-- section: NAME -->`),
-  - link text = the slide's first heading (`h1` / `h2`),
-  - a slide with no heading, or with `<!-- hide -->`, gets no link.
-  Check in `src/runtime/deck.ts` what the deck exposes (`glide.slides`, ...)
-  and read from that.
-- Click: `glide.goto(i)`. Links are real `<a href="#N">`, so open-in-new-tab
-  and copy-link work; the click handler calls `preventDefault()` and `goto`.
-- Current slide: highlight its link (`aria-current="page"`) and scroll it into
-  view in the sidebar. Update on `glide.on("change")`, and once at start.
-  Also update on the click itself, so the highlight does not wait for the
-  transition to end.
-- Clicks and keys in the menu must not turn pages. The menu lives outside
-  `#glide`; check that the deck's click / key handlers ignore it, and add
-  `data-glide-interactive` if they do not.
-- Print (`?print`, `⌘P`, `glide pdf`): hide the sidebar and the button
-  (`html.glide-print`, `@media print`, `glide.print`). Use the normal padding there.
+- Built by a script below `#glide-root` from `glide.slides`, not by hand.
+- Top level: one row per section (`<!-- section: NAME -->`), an `<a href="#N">`
+  to the section's first slide, with `aria-expanded`, `aria-controls` and a chevron.
+- Nested: one link per page (first `h1` / `h2`; no link for hidden slides or
+  slides without a heading), the first page too. Smaller and quieter.
+- One section open at a time. Entering a section (keys, link, deep link) opens
+  it. A click on another section's row goes there; on the current one, it
+  only opens / closes it.
+- Highlight: the current page (`aria-current="page"`) and, lightly, its section
+  row; a closed current section's row carries the highlight.
+- Update on `transition` and `change`, once at start, and on the click itself.
+- Clicks and keys in the menu must not turn pages: the menu is outside `#glide`
+  and has `data-glide-interactive`. After a mouse click, blur the link.
+- Print (`?print`, `⌘P`, `glide pdf`): hide the menu and the button.
 
 ### Look
 
-- Theme `mocha`. Sidebar uses the same Catppuccin colors, slightly darker than
-  the slide, small text, clear hover / current states.
-- The docs have long code blocks and tables: in `docs.css`, make code and
-  tables a bit smaller so one topic fits one slide without scrolling.
+- Theme `latte`. The menu takes the theme class of the slide on screen
+  (switched halfway through a transition), so its text matches the slide; a
+  soft text shadow in `--bg` keeps it readable mid-transition.
+- Code on latte uses Catppuccin Latte colors (`docs.css`). Code and tables are
+  a bit smaller so one topic fits one slide without scrolling.
 
 ## Pages
 
