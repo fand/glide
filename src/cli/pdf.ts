@@ -76,8 +76,9 @@ function defaultFindEnv(): FindEnv {
 }
 
 /** Chrome DevTools Protocol over `--remote-debugging-pipe` (fd 3 in, fd 4 out). */
-class Cdp {
+export class Cdp {
   private id = 0;
+  private listeners = new Map<string, ((params: any) => void)[]>();
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   private buf = Buffer.alloc(0);
   private input: Writable;
@@ -90,7 +91,13 @@ class Cdp {
       while ((end = this.buf.indexOf(0)) >= 0) {
         const msg = JSON.parse(this.buf.subarray(0, end).toString("utf8"));
         this.buf = this.buf.subarray(end + 1);
-        const p = msg.id === undefined ? undefined : this.pending.get(msg.id);
+        if (msg.id === undefined) {
+          for (const fn of this.listeners.get(msg.method) ?? []) {
+            fn(msg.params);
+          }
+          continue;
+        }
+        const p = this.pending.get(msg.id);
         if (p) {
           this.pending.delete(msg.id);
           if (msg.error) {
@@ -111,6 +118,11 @@ class Cdp {
     });
   }
 
+  /** Call `fn` with the params of each `method` event (any session). */
+  on(method: string, fn: (params: any) => void): void {
+    this.listeners.set(method, [...(this.listeners.get(method) ?? []), fn]);
+  }
+
   /** Reject every waiting call (e.g. Chrome exited). */
   failAll(err: Error): void {
     for (const p of this.pending.values()) {
@@ -121,6 +133,75 @@ class Cdp {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export type Browser = {
+  cdp: Cdp;
+  /** Rejects if Chrome fails to start or exits before `close()`. */
+  died: Promise<never>;
+  /** Close Chrome and remove its temp profile. Safe to call twice. */
+  close(): Promise<void>;
+};
+
+/** Start headless Chrome with a temp profile and a CDP pipe. */
+export function launchChrome(chromePath: string, extraArgs: string[] = []): Browser {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "glide-chrome-"));
+  const args = [
+    "--headless",
+    "--remote-debugging-pipe",
+    `--user-data-dir=${tmp}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--hide-scrollbars",
+    "--mute-audio",
+    ...extraArgs,
+    "about:blank",
+  ];
+  // Chrome refuses to run as root with the sandbox on (e.g. in Docker).
+  if (process.getuid?.() === 0) {
+    args.unshift("--no-sandbox");
+  }
+  const chrome: ChildProcess = spawn(chromePath, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  let stderr = "";
+  chrome.stderr?.on("data", (d: Buffer) => {
+    stderr = (stderr + d.toString()).slice(-2000);
+  });
+  const cdp = new Cdp(chrome.stdio[3] as Writable, chrome.stdio[4] as Readable);
+  let closing = false;
+  const died = new Promise<never>((_, reject) => {
+    const fail = (why: string) => {
+      if (closing) {
+        return;
+      }
+      const err = new Error(`Chrome ${why}\n${stderr.trim()}`);
+      cdp.failAll(err);
+      reject(err);
+    };
+    chrome.once("error", (e) => fail(`failed to start: ${e.message}`));
+    chrome.once("exit", (code) => fail(`exited early (code ${code})`));
+  });
+  died.catch(() => {});
+
+  let closed: Promise<void> | null = null;
+  const close = () =>
+    (closed ??= (async () => {
+      closing = true;
+      if (chrome.exitCode === null && chrome.signalCode === null) {
+        const exited = new Promise((r) => chrome.once("exit", r));
+        void cdp.send("Browser.close").catch(() => {});
+        // Give Browser.close a moment before killing.
+        if (!(await Promise.race([exited.then(() => true), sleep(1000).then(() => false)]))) {
+          chrome.kill();
+          await Promise.race([exited, sleep(3000)]);
+        }
+      }
+      // Chrome helper processes can still write to the profile for a moment
+      // after the main process exits. A leftover temp dir is not worth failing over.
+      try {
+        fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      } catch {}
+    })());
+  return { cdp, died, close };
+}
 
 export async function exportPdf(opts: PdfOpts): Promise<string> {
   const chromePath = findChrome(opts.chrome);
@@ -138,27 +219,12 @@ export async function exportPdf(opts: PdfOpts): Promise<string> {
   const timeout = opts.timeout ?? 30_000;
 
   let server: Server | null = null;
-  let chrome: ChildProcess | null = null;
-  let tmp: string | null = null;
+  let browser: Browser | null = null;
   let cleaned: Promise<void> | null = null;
   const cleanup = () =>
     (cleaned ??= (async () => {
-      if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
-        const exited = new Promise((r) => chrome?.once("exit", r));
-        // Browser.close may already be shutting it down; give it a moment first.
-        if (!(await Promise.race([exited.then(() => true), sleep(1000).then(() => false)]))) {
-          chrome.kill();
-          await Promise.race([exited, sleep(3000)]);
-        }
-      }
+      await browser?.close();
       await server?.close();
-      if (tmp) {
-        // Chrome helper processes can still write to the profile for a moment
-        // after the main process exits. A leftover temp dir is not worth failing over.
-        try {
-          fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-        } catch {}
-      }
     })());
   const onSignal = () => {
     void cleanup().then(() => process.exit(130));
@@ -175,41 +241,8 @@ export async function exportPdf(opts: PdfOpts): Promise<string> {
       transitions: opts.transitions,
       liveReload: false,
     });
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "glide-chrome-"));
-    const args = [
-      "--headless",
-      "--remote-debugging-pipe",
-      `--user-data-dir=${tmp}`,
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--hide-scrollbars",
-      "--mute-audio",
-      "about:blank",
-    ];
-    // Chrome refuses to run as root with the sandbox on (e.g. in Docker).
-    if (process.getuid?.() === 0) {
-      args.unshift("--no-sandbox");
-    }
-    chrome = spawn(chromePath, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
-    let stderr = "";
-    chrome.stderr?.on("data", (d: Buffer) => {
-      stderr = (stderr + d.toString()).slice(-2000);
-    });
-    const cdp = new Cdp(chrome.stdio[3] as Writable, chrome.stdio[4] as Readable);
-    let closing = false;
-    const died = new Promise<never>((_, reject) => {
-      const fail = (why: string) => {
-        if (closing) {
-          return;
-        }
-        const err = new Error(`Chrome ${why}\n${stderr.trim()}`);
-        cdp.failAll(err);
-        reject(err);
-      };
-      chrome?.once("error", (e) => fail(`failed to start: ${e.message}`));
-      chrome?.once("exit", (code) => fail(`exited early (code ${code})`));
-    });
-    died.catch(() => {});
+    browser = launchChrome(chromePath);
+    const { cdp, died } = browser;
 
     const run = async () => {
       const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
@@ -242,8 +275,6 @@ export async function exportPdf(opts: PdfOpts): Promise<string> {
       );
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, Buffer.from(data, "base64"));
-      closing = true;
-      await cdp.send("Browser.close").catch(() => {});
     };
     await Promise.race([run(), died]);
     return out;

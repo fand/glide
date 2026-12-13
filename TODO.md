@@ -13,7 +13,7 @@
 
 ## Quality
 
-- [ ] e2e test: drive a demo deck in headless Chrome and check for blank frames, one-frame blinks and console errors. Reuse the CDP screencast + brightness scripts used during development; keep them under `test/e2e/`.
+- [ ] e2e test: `test/e2e/` drives a deck in headless Chrome and checks deck events and console errors. Still to do: blank frames and one-frame blinks (reuse the CDP screencast + brightness scripts used during development).
 - [ ] Run the CLI on Windows (`start` to open the browser, paths).
 
 ## Known issues
