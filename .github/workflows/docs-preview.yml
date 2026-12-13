@@ -19,14 +19,19 @@ concurrency:
 
 jobs:
   deploy:
-    # Secrets are not available to PRs from forks.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Secrets are not available to PRs from forks, nor to Dependabot's.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Keep the GITHUB_TOKEN out of .git/config, away from build scripts.
+          persist-credentials: false
       # Reads the pnpm version from `packageManager` in package.json.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -42,6 +47,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Exact version: this step holds the Cloudflare token.
+          WRANGLER_VERSION: 4.173.1
         run: |
           # `versions upload` needs an existing Worker: create it on the first run.
           status=$(curl -s -o /dev/null -w '%{http_code}' \
@@ -49,9 +56,9 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/glide-docs/settings")
           echo "glide-docs settings: HTTP $status"
           if [ "$status" = 404 ]; then
-            npx -y wrangler@4 deploy
+            npx -y wrangler@$WRANGLER_VERSION deploy
           fi
-          npx -y wrangler@4 versions upload \
+          npx -y wrangler@$WRANGLER_VERSION versions upload \
             --preview-alias "pr-$PR_NUMBER" \
             --message "PR #$PR_NUMBER $HEAD_SHA" \
             | tee "$RUNNER_TEMP/wrangler.log"
@@ -72,7 +79,7 @@ jobs:
 
       - name: Comment on PR
         if: steps.url.outputs.alias != '' || steps.url.outputs.version != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           ALIAS_URL: ${{ steps.url.outputs.alias }}
           VERSION_URL: ${{ steps.url.outputs.version }}
@@ -87,7 +94,7 @@ jobs:
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+            const prev = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
             } else {
