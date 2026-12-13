@@ -73,7 +73,6 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 - GPU transitions need Chrome 157+ (HTML-in-Canvas). Other browsers use a slower fallback.
 
 ---
-<!-- layout: two-column -->
 
 ## CLI
 
@@ -86,8 +85,6 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 | `-t, --theme <name>` | Theme (beats the frontmatter) |
 | `-o, --out <path>` | Output dir, or the PDF file |
 | `--chrome <path>` | Chrome binary for `glide pdf` |
-
-|||
 
 - **Build**: `glide build` copies the local files your slides load into the output. Serve it over http; on `file://` there are no transitions.
 - **PDF**: one slide per page. Set the size with `printSize: 960x540` (default `1280x720`).
@@ -152,27 +149,28 @@ transition: swipe
 - Links open in a new tab. Links that start with `.`, `/` or `#` stay in the tab.
 
 ---
-<!-- layout: two-column -->
 
-## Options
+## Frontmatter
 
-**Frontmatter**
+Options for the whole deck, at the top of the file.
 
 | Key | Meaning |
 | --- | --- |
 | `title`, `lang` | Page title, HTML `lang` |
 | `theme`, `layout` | Deck defaults |
 | `transition`, `duration` | Deck transition, seconds |
-| `stepTransition`, `stepDuration` | Defaults for [steps](#9) |
-| `css`, `script` | Extra stylesheet, [deck scripts](#13) |
-| `template` | [HTML template](#14) |
+| `stepTransition`, `stepDuration` | Defaults for [steps](#10) |
+| `css`, `script` | Extra stylesheet, [deck scripts](#14) |
+| `template` | [HTML template](#15) |
 | `meta` | `description`, `image`, `url` for OG tags |
 | `header`, `printSize` | Top-right items, PDF page size |
-| `transitionDefs` | [Named transitions](#10), [shaders](#12) |
+| `transitionDefs` | [Named transitions](#11), [shaders](#13) |
 
-|||
+---
 
-**Slide comments**, e.g. `<!-- hide -->`
+## Slide options
+
+Comments at the top of a slide, e.g. `<!-- hide -->`. They beat the frontmatter.
 
 | Name | Meaning |
 | --- | --- |
@@ -181,7 +179,7 @@ transition: swipe
 | `hide` | Skip while presenting. Still printed |
 | `section: NAME` | Section name, from this slide on |
 | `live` | Re-capture every frame, or `live: false` |
-| `gpu: false` | Keep the slide out of the [GPU stage](#13) |
+| `gpu: false` | Keep the slide out of the [GPU stage](#14) |
 
 ---
 <!-- layout: two-column -->
@@ -420,7 +418,6 @@ A slide can hold a `<script>`. It runs each time the slide shows. `Glide.current
 More: [template guide](https://github.com/fand/glide/blob/main/docs/template.md).
 
 ---
-<!-- layout: two-column -->
 
 ## Library API
 
@@ -442,7 +439,11 @@ deck.on("change", ({ from, to }) => {});
 | `shaders` | `{ wipe: src }` |
 | `print`, `embed` | Force a mode |
 
-|||
+---
+
+## The deck object
+
+`run()` returns the deck. In a page built by the CLI it is `window.glide`.
 
 | Member | Meaning |
 | --- | --- |
