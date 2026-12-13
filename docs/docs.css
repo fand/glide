@@ -5,6 +5,11 @@
    window and never goes under the menu. Only the live deck (#glide), not the
    print view. Keep the breakpoint in sync with page.html. */
 @media (min-width: 1100px) {
+  /* Docs have more text than a talk: smaller than glide's min(2.2vw, 3.9dvh).
+     The print view sets its own size on html.glide-print. */
+  html {
+    font-size: min(1.5vw, 2.7dvh);
+  }
   #glide {
     --side: max(12.5%, 300px);
   }
@@ -26,6 +31,22 @@
   #glide .slide {
     padding-top: max(2rem, 60px);
   }
+  /* Phones: readable text. Slides may scroll there. */
+  html {
+    font-size: max(min(2.2vw, 3.9dvh), 14px);
+  }
+  #glide .slide pre code.hljs {
+    font-size: 0.75rem;
+  }
+  /* Long inline code must wrap: slides clip sideways overflow. */
+  #glide .slide :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+  /* Slides clip sideways overflow; let wide tables scroll instead. */
+  #glide .slide table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 /* Long code and tables: a bit smaller, so one topic fits one slide. */
@@ -38,4 +59,39 @@
 .slide th,
 .slide td {
   padding: 0.25rem 0.7rem;
+}
+
+/* The live canvas demo. */
+.slide canvas.docs-demo {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 0.4rem;
+  background: var(--code-bg);
+}
+
+/* No ligatures: `<!--` and `-->` must read as typed. */
+.slide code {
+  font-variant-ligatures: none;
+}
+.slide th {
+  text-align: left;
+}
+
+/* The canvas demo slide: more room for the code. */
+#glide .slide.layout-two-column:has(canvas.docs-demo) {
+  grid-template-columns: 3fr 2fr;
+}
+
+/* Phones: one column, so code and the canvas demo fit. */
+@media (max-width: 599px) {
+  #glide .slide.layout-two-column,
+  #glide .slide.layout-two-column:has(canvas.docs-demo) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #glide .slide.layout-two-column > .col {
+    grid-row: auto;
+  }
 }
