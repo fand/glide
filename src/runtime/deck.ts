@@ -824,7 +824,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) {
       return;
     }
-    const t = e.target as HTMLElement | null;
+    // A script can dispatch a key event on `window` or `document`; those have no `closest()`.
+    // `Element`, not `HTMLElement`: a focused SVG element counts too.
+    const t = e.target instanceof Element ? (e.target as HTMLElement) : null;
     if (e.key === "Escape" && t && t !== document.body && glide.contains(t)) {
       // Leave a focused control so the arrow keys turn pages again.
       t.blur();
