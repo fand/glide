@@ -12,7 +12,8 @@ glide v2 is a rewrite as a plain web app.
 - PDF export: `glide pdf slide.md` prints one page per slide with headless Chrome. `?print` in the URL shows the same print view in the browser. Page size from the `printSize` frontmatter (default `1280x720`).
 - Meta tags: the `meta:` frontmatter block (`description`, `image`, `url`) adds description, canonical link, Open Graph and Twitter card tags.
 - HTML template: `template: ./page.html` puts the deck into your own page (`<meta name="glide">` for glide's head, `<div id="glide-root"></div>` for the deck) in `glide`, `glide build` and `glide pdf`.
-- `deck.ready`: a promise (plus `glide:ready`, `#glide[data-ready]` and `<html data-glide-ready>`) for when the first screen is complete: css, fonts, the first slide's media, deck scripts (async ones included) and the GPU stage. `glide pdf` waits for it, so it now waits for async deck scripts.
+- `deck.ready`: a promise (plus `#glide[data-ready]` and `<html data-glide-ready>`) for when the first screen is complete: css, fonts, the first slide's media, deck scripts (async ones included) and the GPU stage. `glide pdf` waits for it, so it now waits for async deck scripts.
+- Deck events: `deck.on(name, fn)` with `transition` (the animation starts, with its duration and ease), `change` (the new slide is the only one shown) and `step`. `deck.currentSlide` is the `<section>` on screen.
 - Embed mode: `?embed` shows a control bar (prev / next, counter, fullscreen, open in a new tab) for decks in an iframe, and starts the GPU stage on the first hover or input.
 - Themes (Catppuccin and the v1 color pairs), layouts (`normal`, `center`, `two-column`), header items, page counter, keyboard / click / touch navigation, fullscreen (`f`), key help (`?`).
 - Requirements: Node.js 20+ for the CLI. GPU transitions need Chrome 157+ (HTML-in-Canvas); other browsers use a slower fallback, and `--no-gpu` turns transitions off.

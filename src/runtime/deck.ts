@@ -1,4 +1,5 @@
-import { isHicCanvas } from "@vfx-js/core";
+import { isHicCanvas, type TransitionEase } from "@vfx-js/core";
+import { createEmitter } from "./events.ts";
 import { parse, type ParsedDeck, type Slide, type StepDefaults } from "./parse.ts";
 import slideCss from "./slide.css?inline";
 import themesCss from "./themes.css?inline";
@@ -71,11 +72,37 @@ export type ChangeDetail = {
   from: number;
   to: number;
   direction: Direction;
-  /** Steps shown when slide `to` starts: all after `prev()`, else 0 (or the hash's `.S`). */
+  /**
+   * `deck.step` when `change` fires. A slide starts with all steps after
+   * `prev()`, else 0 (or the hash's `.S`); steps taken during the transition count.
+   */
   step: number;
 };
 
 export type StepDetail = { slide: number; from: number; to: number; direction: Direction };
+
+export type TransitionDetail = {
+  from: number;
+  to: number;
+  direction: Direction;
+  /** Registered name after aliases and `transitionDefs`, e.g. `swipe`. */
+  name: string;
+  /** Seconds. */
+  duration: number;
+  /** A custom class can set its own ease function. */
+  ease: TransitionEase;
+  /** True when the transition plays backwards (back with no `back` transition). */
+  reverse: boolean;
+};
+
+export type DeckEvents = {
+  /** The animation of a slide change starts. Not on a cut. */
+  transition: TransitionDetail;
+  /** The new slide is the only one shown: when the transition ends, or right away on a cut. */
+  change: ChangeDetail;
+  /** A step shows or hides. */
+  step: StepDetail;
+};
 
 export type StepContext = StepDetail & {
   /** `data-step` elements that show (forward) or hide (back) in this change. */
@@ -99,11 +126,23 @@ export type Deck = ParsedDeck & {
    * Resolves once the first screen is complete: the deck css, fonts, the media
    * of the first slide (every slide in print mode), the deck scripts (including
    * the promises their default exports return) and the GPU stage. Then
-   * `#glide[data-ready]` and `<html data-glide-ready="1">` are set and
-   * `glide:ready` fires. Rejects with an AbortError if the deck is destroyed first.
+   * `#glide[data-ready]` and `<html data-glide-ready="1">` are set.
+   * Rejects with an AbortError if the deck is destroyed first.
    */
   readonly ready: Promise<void>;
+  /**
+   * Listen for a deck event. Returns a function that removes the listener.
+   * The first slide fires nothing (use `ready`). In print mode nothing fires.
+   */
+  on<K extends keyof DeckEvents>(name: K, fn: (detail: DeckEvents[K]) => void): () => void;
   readonly current: number;
+  /**
+   * The mounted `<section>` of the current slide, never a clone. Inside
+   * `transition` and `change` it is the new slide. Right after `current`
+   * changes it can still be the old one, until the swap mounts the new slide.
+   * Null in print mode.
+   */
+  readonly currentSlide: HTMLElement | null;
   /** Steps shown on the current slide (0 = only non-step content). */
   readonly step: number;
   /** Step count of the current slide. */
@@ -406,6 +445,8 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
     print: true,
     embed: false,
     current: 0,
+    currentSlide: null,
+    on: () => noop,
     // Print shows every step, but there is no step state to navigate.
     step: 0,
     steps: 0,
@@ -569,6 +610,11 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   let swap: SwapHandler | null = null;
   let stepHandler: StepHandler | null = null;
   let plainDom: ((index: number) => boolean) | null = null;
+  const events = createEmitter<DeckEvents>();
+  /** The slide of the last `change` (the start slide before the first one). */
+  let lastChanged = -1;
+  /** Bumped by each slide change, so a stale swap can tell a newer one started. */
+  let goSeq = 0;
 
   /** The overlay follows the current slide's theme once its swap has finished. */
   function applyOverlayTheme(): void {
@@ -701,7 +747,19 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     } else {
       apply();
     }
-    (section ?? glide).dispatchEvent(new CustomEvent("glide:step", { detail, bubbles: true }));
+    events.emit("step", detail);
+  }
+
+  /**
+   * Fire `change` once slide `to` is the only one shown. Call it only for the
+   * latest navigation. `from` is the slide of the last `change`, so after
+   * A → B → A fast it equals `to`: the event still fires, to close the
+   * `transition` events since then.
+   */
+  function settle(to: number, direction: Direction): void {
+    const from = lastChanged;
+    lastChanged = to;
+    events.emit("change", { from, to, direction: to === from ? direction : to > from ? 1 : -1, step });
   }
 
   /** Go to slide `index` with `startStep` steps shown (clamped to its count). */
@@ -715,6 +773,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       return;
     }
     const from = current;
+    const id = ++goSeq;
     current = to;
     step = Math.max(0, Math.min(stepsOf(to), Math.trunc(startStep)));
     writeHash();
@@ -722,6 +781,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (from < 0) {
       mountSlide(to);
       applyOverlayTheme();
+      lastChanged = to;
       return;
     }
 
@@ -743,17 +803,17 @@ export function run(md: string, opts: RunOpts = {}): Deck {
         })
         .finally(() => {
           // A stale swap ending early must not repaint the overlay mid-transition.
-          if (current === to) {
+          // `current === to` is not enough: A → B → A → B leaves an old B swap behind.
+          if (id === goSeq) {
             applyOverlayTheme();
+            settle(to, direction);
           }
         });
     } else {
       ctx.mount();
       applyOverlayTheme();
+      settle(to, direction);
     }
-
-    const detail: ChangeDetail = { from, to, direction, step };
-    glide.dispatchEvent(new CustomEvent("glide:change", { detail, bubbles: true }));
   }
 
   const goto = (index: number) => go(index, 0);
@@ -1016,8 +1076,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     stage,
     print: false,
     embed,
+    on: events.on,
     get current() {
       return current;
+    },
+    get currentSlide() {
+      return mounted;
     },
     get step() {
       return step;
@@ -1043,6 +1107,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     domLayer,
     destroy() {
       destroyed = true;
+      events.clear();
       ready.abort();
       delete document.documentElement.dataset.glideReady;
       if (mounted) {
@@ -1076,7 +1141,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (destroyed) {
       return;
     }
-    return attachTransitions(deck, customTransitions(opts.shaders)).then(
+    return attachTransitions(deck, events.emit, customTransitions(opts.shaders)).then(
       (t) => {
         if (destroyed) {
           t.destroy();

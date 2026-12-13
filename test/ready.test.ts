@@ -35,7 +35,8 @@ test("ready waits for everything, failures included, then marks the deck", async
   assert.ok(late);
   assert.equal(el.dataset.ready, "");
   assert.equal(html.dataset.glideReady, "1");
-  assert.deepEqual(events, ["glide:ready"]);
+  // No DOM event: scripts use `deck.ready`.
+  assert.deepEqual(events, []);
 });
 
 test("abort before ready rejects with AbortError and marks nothing", async () => {

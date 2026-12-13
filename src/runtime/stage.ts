@@ -1,11 +1,13 @@
 import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
-import type { Deck, StepContext } from "./deck.ts";
+import type { Deck, DeckEvents, StepContext } from "./deck.ts";
+import type { Emitter } from "./events.ts";
 import { staticClone } from "./clone.ts";
 import { parseTransition, type Transition } from "./frontmatter.ts";
 import { parseStep } from "./steps.ts";
 import { expandTransition } from "./parse.ts";
 import { resolveTransition, type ResolvedTransition, type TransitionMap } from "./transitions/index.ts";
 import { Region, regionRects, type ShaderClass } from "./transitions/region.ts";
+import { createHook } from "./transitions/hooked.ts";
 
 export type Transitions = { destroy(): void };
 
@@ -138,6 +140,7 @@ function stepTransition(deck: Deck, els: HTMLElement[]): { t: Transition; durati
  */
 export async function attachTransitions(
   deck: Deck,
+  emit: Emitter<DeckEvents>["emit"],
   local: TransitionMap = new Map(),
 ): Promise<Transitions> {
   const hic = supportsHtmlInCanvas();
@@ -150,6 +153,8 @@ export async function attachTransitions(
   const vfx = new VFX({ scrollPadding: false, wrapper: deck.el, zIndex: 0 });
   const stage = deck.stage;
   const transition = vfx.addTransition(stage, { keepWrapped: true });
+  // Fires `transition` on the first animated frame of a slide change. Steps stay silent.
+  const hook = createHook();
   /** Set after the first run wraps the stage. Until then it is plain DOM. */
   let wrapped = false;
 
@@ -372,19 +377,36 @@ export async function attachTransitions(
     if (id !== seq) {
       return;
     }
-    await transition.run(
-      () => {
-        ctx.mount();
-        onMounted();
-      },
-      {
-        transition: cls,
-        params: resolved.params,
-        duration,
-        ease: t.ease,
-        reverse: back && !leaving.transitionBack,
-      },
+    const reverse = back && !leaving.transitionBack;
+    // Set right before `run()`, in the same task, so an older run can't take it.
+    const clearHook = hook.set((ease, d) =>
+      emit("transition", {
+        from: ctx.from,
+        to: ctx.to,
+        direction: ctx.direction,
+        name: resolved.def.name,
+        duration: d,
+        ease: t.ease ?? ease,
+        reverse,
+      }),
     );
+    try {
+      await transition.run(
+        () => {
+          ctx.mount();
+          onMounted();
+        },
+        {
+          transition: hook.hooked(cls),
+          params: resolved.params,
+          duration,
+          ease: t.ease,
+          reverse,
+        },
+      );
+    } finally {
+      clearHook();
+    }
     if (!wrapped && !vfx.reducedMotion) {
       onWrapped();
     }
