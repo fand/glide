@@ -100,7 +100,7 @@ So to override glide's `<title>` or viewport, just write your own. Put `<meta na
 The deck (`#glide`) is created inside `<div id="glide-root"></div>`. It is `position: fixed` and fills the window, so other markup in the body sits behind or above it depending on stacking: give overlays a `position: fixed` and a `z-index`.
 
 - **Above `#glide-root`**: the deck does not exist yet. Good for a loading screen or anything that must show on the first paint.
-- **Below `#glide-root`**: `window.glide` is the [deck](../README.md#as-a-library) (`glide.current`, `glide.el`, `glide.next()`, `glide:change` events, ...).
+- **Below `#glide-root`**: `window.glide` is the [deck](../README.md#as-a-library) (`glide.current`, `glide.el`, `glide.next()`, `glide.on("change", ...)`, ...).
 
 ## Recipes
 
@@ -127,7 +127,7 @@ Use the font in your `css:` file. `glide build` copies `favicon.png`; remote URL
 </head>
 ```
 
-To track slide views, listen for `glide:change` in a script below `#glide-root`.
+To track slide views, call `glide.on("change", ...)` in a script below `#glide-root`.
 
 ### Loading screen
 
@@ -162,8 +162,8 @@ If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up)
 <script>
   const base = document.title;
   if (!glide.print) {
-    glide.el.addEventListener("glide:change", (e) => {
-      document.title = `${base} (${e.detail.to + 1}/${glide.slides.length})`;
+    glide.on("change", ({ to }) => {
+      document.title = `${base} (${to + 1}/${glide.slides.length})`;
     });
   }
 </script>

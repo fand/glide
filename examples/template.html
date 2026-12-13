@@ -40,7 +40,7 @@
       const showPage = (i) => (document.title = `${base} (${i + 1}/${glide.slides.length})`);
       if (!glide.print) {
         showPage(glide.current);
-        glide.el.addEventListener("glide:change", (e) => showPage(e.detail.to));
+        glide.on("change", ({ to }) => showPage(to));
       }
     </script>
   </body>

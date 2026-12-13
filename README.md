@@ -90,7 +90,10 @@ import { run } from "@fand/glide";
 const md = await fetch("./slide.md").then((r) => r.text());
 const deck = run(md, { theme: "mocha", baseUrl: "./", transitions: true });
 deck.next();
+deck.on("change", ({ to }) => console.log("slide", to));
 ```
+
+The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `on(name, fn)` ([events](#events)), `ready` and `destroy()`.
 
 ### Ready
 
@@ -103,7 +106,7 @@ deck.next();
 
 A file that fails to load counts as done. Other slides' media is not waited for; glide preloads the images of the next and previous slides as you go.
 
-When it resolves, glide sets `data-ready` on `#glide` (`#glide-print` in print mode) and `data-glide-ready="1"` on `<html>`, and `#glide` fires `glide:ready` (bubbles).
+When it resolves, glide sets `data-ready` on `#glide` (`#glide-print` in print mode) and `data-glide-ready="1"` on `<html>`.
 
 ```js
 const deck = run(md);
@@ -276,7 +279,7 @@ Navigation:
 
 Steps show at once, with no animation, without HTML-in-Canvas, on `gpu: false` and parked slides (see [What the GPU stage can show](#what-the-gpu-stage-can-show)), with `--no-gpu`, and with reduced motion.
 
-From script: `deck.step` is the number of steps shown on the current slide, `deck.steps` its step count. The section fires `glide:step` (bubbles) with `detail = { slide, from, to, direction }`. `glide:change` detail also has `step`, the steps shown when the new slide starts.
+From script: `deck.step` is the number of steps shown on the current slide, `deck.steps` its step count. `deck.on("step", fn)` calls `fn({ slide, from, to, direction })` when a step shows or hides, and the `change` event has `step` too (see [Events](#events)).
 
 ## Interactive slides
 
@@ -321,14 +324,65 @@ script:
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies them like `css:`.
 
+#### Events
+
+`deck.on(name, fn)` calls `fn(detail)` on a deck event and returns a function that removes the listener. `deck.destroy()` removes them all. A listener that throws is logged and does not stop the others.
+
+| name | when | detail |
+|---|---|---|
+| `transition` | The animation of a slide change starts. Not on a cut. | `{ from, to, direction, name, duration, ease, reverse }` |
+| `change` | The new slide is the only one shown: when the transition ends, or right away on a cut. | `{ from, to, direction, step }` |
+| `step` | A step shows or hides. | `{ slide, from, to, direction }` |
+
+- With a transition: the new slide mounts (`glide:mount`), then `transition`, then `change` when the animation ends. On a cut (`none`, `duration: 0`, `gpu: false`, `--no-gpu`, reduced motion, a shader that fails to load): `change` only.
+- `change` fires at the end of the transition, not on the key press. To move with the transition, use `transition`. To reach the new slide's DOM early, use `glide:mount`.
+- Fast keys: a new `transition` or a `change` ends the last transition. A → B → C fast gives `transition` (B), `transition` (C), then one `change` (C) with `from` = A.
+- Every burst of key presses ends in one `change`. A → B → A fast gives a `change` with `from === to`.
+- A shader that fails to compile gives `transition`, then `change` at once.
+- `deck.current` and the hash change before either event. `change.step` is `deck.step` when it fires.
+- The first slide fires nothing: use [`deck.ready`](#ready). Nothing fires in print mode.
+- `duration` is in seconds. `ease` is `"smoothstep"`, `"linear"` or a function from 0..1 progress to `t`. `reverse` is true when the transition plays backwards. `name` is the transition's name after aliases and `transitionDefs`, e.g. `swipe`.
+
+`deck.currentSlide` is the `<section>` on screen. Inside `transition` and `change` it is the new slide. `Glide.currentSlide()` is the slide whose scripts are running, for use in slide scripts.
+
+This script moves a shared background (`#bg`, outside the slides) in step with the transitions:
+
 ```js
 // bg-sync.mjs
-/** @param {import("glide").Deck} deck */
+const ease = (e, x) => (typeof e === "function" ? e(x) : e === "linear" ? x : x * x * (3 - 2 * x));
+
+/** @param {import("@fand/glide").Deck} deck */
 export default function (deck) {
-  if (deck.print) return;                      // deck.el is #glide-print in print mode
-  const onChange = (e) => { /* e.detail.to is the new slide index */ };
-  deck.el.addEventListener("glide:change", onChange);
-  return () => deck.el.removeEventListener("glide:change", onChange);
+  const bg = document.getElementById("bg");
+  let pos = deck.current;
+  let raf = 0;
+  const place = (p) => {
+    pos = p;
+    bg.style.transform = `translateX(${-p * 10}vw)`;
+  };
+  place(pos);
+  const offs = [
+    deck.on("transition", ({ to, duration, ease: e }) => {
+      cancelAnimationFrame(raf);
+      // Start from where the background is, so fast keys don't jump.
+      const p0 = pos;
+      const t0 = performance.now();
+      const tick = (now) => {
+        const x = Math.min((now - t0) / 1000 / duration, 1);
+        place(p0 + (to - p0) * ease(e, x));
+        if (x < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }),
+    deck.on("change", ({ to }) => {
+      cancelAnimationFrame(raf);
+      place(to);
+    }),
+  ];
+  return () => {
+    cancelAnimationFrame(raf);
+    for (const off of offs) off();
+  };
 }
 ```
 

@@ -1,6 +1,6 @@
 # Deck events (`deck.on`)
 
-Status: plan, spec agreed (2026-12-13).
+Status: done (2026-12-13), not yet checked in a browser.
 
 Let deck scripts follow slide changes and transitions without private hooks.
 Use case: fec2026 keeps a shared background outside the slides and moves it
