@@ -79,6 +79,48 @@
   background: var(--code-bg);
 }
 
+/* The top slide: Markdown on the left, the result on the right, both in the
+   middle of the window. */
+#glide .slide.layout-two-column:has(h1) {
+  align-items: center;
+  --code-scale: 1.5;
+}
+
+/* Embedded (?embed): the window is small, so scale the text with it, like a
+   plain glide deck. :root beats the narrow-window rule above. */
+html:root:has(#glide.embed) {
+  font-size: min(2.2vw, 3.9dvh);
+}
+#glide.embed .slide.layout-two-column {
+  grid-template-columns: 1fr 1fr;
+}
+#glide.embed .slide.layout-two-column > .col:first-child,
+#glide.embed .slide.layout-two-column > .col:first-child + .col {
+  grid-row: 1 / -1;
+}
+#glide.embed .slide {
+  padding-top: 2rem;
+}
+#glide.embed .slide pre code.hljs {
+  font-size: calc(0.6rem * var(--code-scale, 1));
+}
+#glide.embed .slide :not(pre) > code {
+  font-size: 0.85em;
+}
+#glide.embed .slide table {
+  display: table;
+  font-size: 0.75em;
+}
+
+/* The embedded deck on the Embed slide. */
+.slide iframe.docs-embed {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+
 /* No ligatures: `<!--` and `-->` must read as typed. */
 .slide code {
   font-variant-ligatures: none;

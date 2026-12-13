@@ -20,13 +20,33 @@ transitionDefs:
 ---
 
 <!-- section: Intro -->
-<!-- layout: center -->
+<!-- layout: two-column -->
+
+```md
+# glide
+
+Markdown slideshow with
+**GPU transitions**.
+
+- Write slides in Markdown
+- Pick a transition per slide
+- Build a static site or a PDF
+
+Press `→` to go on.
+```
+
+|||
 
 # glide
 
-Markdown slideshow with GPU transitions.
+Markdown slideshow with
+**GPU transitions**.
 
-Press `→` or click the right side to go on. This page is a glide deck too.
+- Write slides in Markdown
+- Pick a transition per slide
+- Build a static site or a PDF
+
+Press `→` to go on.
 
 ---
 
@@ -72,9 +92,38 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 - **Build**: `glide build` copies the local files your slides load into the output. Serve it over http; on `file://` there are no transitions.
 - **PDF**: one slide per page. Set the size with `printSize: 960x540` (default `1280x720`).
 - **Print**: press `⌘P` / `Ctrl+P`, or open [`?print`](./?print). Slide scripts do not run, and all steps show.
-- **Embed**: add `?embed` to the URL and put the deck in an `<iframe>`.
+- **Embed**: see the [next slide](#4).
 
-More: [PDF](https://github.com/fand/glide#pdf-export), [embed](https://github.com/fand/glide#embed-in-a-page).
+More: [PDF](https://github.com/fand/glide#pdf-export).
+
+---
+<!-- layout: two-column -->
+
+## Embed
+
+Add `?embed` to the deck URL and put it in an iframe:
+
+```html
+<iframe src="https://amagi.dev/glide/?embed"
+  style="width:100%;aspect-ratio:16/9;border:0"
+  loading="lazy" allowfullscreen></iframe>
+```
+
+- The bar at the bottom right has prev / next, fullscreen and a link to the full deck.
+- Click the deck first to use the keys.
+- `#N` picks the first slide: `?embed#5`.
+
+More: [embed](https://github.com/fand/glide#embed-in-a-page).
+
+|||
+
+This deck, embedded:
+
+<iframe class="docs-embed" title="glide docs, embedded" allowfullscreen></iframe>
+<script>
+  // Set here, not in the markup: glide build would look for a file to copy.
+  Glide.currentSlide().querySelector("iframe").src = "./?embed";
+</script>
 
 ---
 <!-- section: Markdown -->
@@ -114,12 +163,12 @@ transition: swipe
 | `title`, `lang` | Page title, HTML `lang` |
 | `theme`, `layout` | Deck defaults |
 | `transition`, `duration` | Deck transition, seconds |
-| `stepTransition`, `stepDuration` | Defaults for [steps](#8) |
-| `css`, `script` | Extra stylesheet, [deck scripts](#12) |
-| `template` | [HTML template](#13) |
+| `stepTransition`, `stepDuration` | Defaults for [steps](#9) |
+| `css`, `script` | Extra stylesheet, [deck scripts](#13) |
+| `template` | [HTML template](#14) |
 | `meta` | `description`, `image`, `url` for OG tags |
 | `header`, `printSize` | Top-right items, PDF page size |
-| `transitionDefs` | [Named transitions](#9), [shaders](#11) |
+| `transitionDefs` | [Named transitions](#10), [shaders](#12) |
 
 |||
 
@@ -132,7 +181,7 @@ transition: swipe
 | `hide` | Skip while presenting. Still printed |
 | `section: NAME` | Section name, from this slide on |
 | `live` | Re-capture every frame, or `live: false` |
-| `gpu: false` | Keep the slide out of the [GPU stage](#12) |
+| `gpu: false` | Keep the slide out of the [GPU stage](#13) |
 
 ---
 <!-- layout: two-column -->
@@ -340,7 +389,7 @@ A slide can hold a `<script>`. It runs each time the slide shows. `Glide.current
 </script>
 
 - `Glide.onUnmount()` runs when the slide leaves.
-- `script:` in the frontmatter runs files once for the deck. [More](https://github.com/fand/glide#scripts).
+- `script:` in the frontmatter runs files once for the deck. [More](https://github.com/fand/glide/blob/main/docs/scripts.md).
 - Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not. [More](https://github.com/fand/glide#what-the-gpu-stage-can-show).
 
 ---
@@ -406,7 +455,7 @@ deck.on("change", ({ from, to }) => {});
 | `on(name, fn)` | Listen for `transition`, `change` or `step` |
 | `destroy()` | Remove the deck |
 
-More: [events](https://github.com/fand/glide#events), [ready](https://github.com/fand/glide#ready), [registerTransition](https://github.com/fand/glide#custom-transitions).
+More: [events](https://github.com/fand/glide/blob/main/docs/scripts.md#events), [ready](https://github.com/fand/glide#ready), [registerTransition](https://github.com/fand/glide#custom-transitions).
 
 ---
 <!-- layout: center -->
