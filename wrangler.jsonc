@@ -1,0 +1,12 @@
+// Cloudflare Worker that serves PR previews of the docs (docs/index.md).
+// The site itself is built into _site by .github/workflows/docs-preview.yml;
+// production docs stay on GitHub Pages.
+{
+  "name": "glide-docs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}
