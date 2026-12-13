@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build examples/demo.md and fand/fec2026 with this checkout of glide and
-# deploy them to a Cloudflare Worker (static assets only):
+# Build examples/demo.md, docs/index.md and fand/fec2026 with this checkout of
+# glide and deploy them to a Cloudflare Worker (static assets only):
 #   https://<name>.<subdomain>.workers.dev/demo/
+#   https://<name>.<subdomain>.workers.dev/docs/
 #   https://<name>.<subdomain>.workers.dev/fec2026/
 #
 # Usage: scripts/deploy-preview.sh [worker-name]   (default: glide-preview)
@@ -23,6 +24,7 @@ cli="$root/dist/cli.js"
 pnpm -C "$root" build >/dev/null
 
 node "$cli" build -o "$site/demo" "$root/examples/demo.md"
+node "$cli" build -o "$site/docs" "$root/docs/index.md"
 
 git clone -q --depth 1 https://github.com/fand/fec2026 "$work/fec2026"
 fec="$work/fec2026"
@@ -46,6 +48,7 @@ cat >"$site/index.html" <<EOF
 <h1>glide preview (${sha})</h1>
 <ul>
   <li><a href="./demo/">examples/demo.md</a></li>
+  <li><a href="./docs/">docs/index.md</a> (the docs)</li>
   <li><a href="./fec2026/">fec2026</a> (with a template.html instead of prepare-glide.mjs)</li>
 </ul>
 EOF

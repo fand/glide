@@ -95,3 +95,10 @@
     grid-row: auto;
   }
 }
+
+/* Print / PDF pages are 1280x720 (the printSize default). glide sizes text
+   for a talk there (about 28px); use the smaller docs size so pages fit
+   without being scaled down. :root beats glide's html.glide-print rule. */
+html.glide-print:root {
+  font-size: 20px;
+}
