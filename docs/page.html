@@ -2,18 +2,20 @@
 <html lang="en">
   <head>
     <meta name="glide">
+    <!-- Load layout styles before the first paint, including the menu outside the deck. -->
+    <link rel="stylesheet" href="./docs.css">
     <!-- No favicon file yet; an empty one stops the /favicon.ico 404. -->
     <link rel="icon" href="data:,">
     <meta name="theme-color" content="#f5f9ff">
   </head>
   <body class="docs">
     <div id="docs-veil" class="theme-latte" aria-hidden="true"><canvas id="docs-glass" hidden></canvas></div>
-    <button id="docs-menu" class="theme-latte" type="button" aria-label="Menu" aria-expanded="false" aria-controls="docs-nav">
+    <button id="docs-menu" hidden class="theme-latte" type="button" aria-label="Menu" aria-expanded="false" aria-controls="docs-nav">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <div id="docs-backdrop"></div>
     <!-- data-glide-interactive: the deck ignores keys while focus is in the menu. -->
-    <nav id="docs-nav" class="theme-latte" aria-label="Docs" data-glide-interactive></nav>
+    <nav id="docs-nav" hidden class="theme-latte" aria-label="Docs" data-glide-interactive></nav>
 
     <div id="glide-root"></div>
 
@@ -25,7 +27,7 @@
         const veil = document.getElementById("docs-veil");
 
         if (glide.print || glide.embed) {
-          nav.hidden = button.hidden = backdrop.hidden = veil.hidden = true;
+          backdrop.hidden = veil.hidden = true;
           return;
         }
 
@@ -201,6 +203,7 @@
         });
         highlight(glide.current);
         setTheme(glide.current);
+        nav.hidden = button.hidden = false;
       })();
     </script>
     <script src="./glass.js"></script>
