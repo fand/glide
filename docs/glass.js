@@ -78,7 +78,7 @@
     );
     vec3 disperse(vec2 uv, vec2 direction, float spread) {
       vec3 light = vec3(0.0), response = vec3(0.0), depth = vec3(0.0);
-      vec2 blur = vec2(-direction.y, direction.x) * 1.7 / u_resolution;
+      vec2 blur = vec2(-direction.y, direction.x) * 2.4 / u_resolution;
       for (int i = 0; i < 6; ++i) {
         // Cauchy dispersion relative to green, with wavelengths in micrometers.
         float wavelength = 0.43 + float(i) * 0.045;
@@ -93,7 +93,7 @@
       // buried edge differ in thickness and produce a colored fringe.
       depth /= response;
       vec3 fringe = depth - vec3(dot(depth, vec3(1.0 / 3.0)));
-      return light / response + fringe * 0.54;
+      return light / response + fringe * 0.80;
     }
     void main() {
       vec2 uv = gl_FragCoord.xy / u_resolution;
@@ -127,9 +127,9 @@
       vec2 p = topHit.xz - center;
       float d = roundedBox(p, size);
       float bottom = roundedBox(bottomHit.xz - center, size);
-      float aa = max(0.028, viewHeight / u_resolution.y * 1.5);
-      float face = 1.0 - smoothstep(-aa, aa, d);
-      float side = max(0.0, 1.0 - smoothstep(-aa, aa, bottom) - face);
+      float feather = max(0.055, viewHeight / u_resolution.y * 2.0);
+      float face = 1.0 - smoothstep(-feather, feather, d);
+      float side = max(0.0, 1.0 - smoothstep(-feather, feather, bottom) - face);
       float shadow = (1.0 - smoothstep(-0.02, 0.19, bottom)) * (1.0 - face);
       color *= 1.0 - shadow * mix(0.016, 0.036, u_dark);
       vec3 tint = u_tints[u_layer];
@@ -140,7 +140,7 @@
         float grain = hash(floor(p * 150.0)) - 0.5;
         vec2 direction = normalize(vec2(0.25, -1.0) + projected * 0.68);
         vec2 refracted = uv + projected * (0.002 + rim * 0.004) + grain * 0.0015;
-        float spread = clamp(u_resolution.y * 0.006, 2.5, 7.0) * (1.0 + rim * 0.4);
+        float spread = clamp(u_resolution.y * 0.010, 4.0, 12.0) * (1.0 + rim * 0.4);
         vec3 glass = u_layer == 0 ? color : disperse(refracted, direction, spread);
         // Let the outward ends carry more color, leaving the shared center clear.
         float wash = smoothstep(0.0, 0.85, dot(p / size, normalize(sheets[u_layer])));
@@ -150,8 +150,9 @@
         float sheen = exp(-band * band);
         glass = mix(glass, vec3(1.0), sheen * mix(0.044, 0.022, u_dark));
         glass += grain * mix(0.008, 0.005, u_dark);
-        float edge = exp(-abs(d + 0.018) * 40.0);
-        glass = mix(glass, mix(tint, vec3(1.0), 0.7), edge * 0.14);
+        float edge = (d + 0.018) / feather;
+        float highlight = exp(-edge * edge);
+        glass = mix(glass, mix(tint, vec3(1.0), 0.7), highlight * 0.08);
         color = mix(color, glass, face * 0.85);
       }
       color = mix(color, mix(color * 0.92, tint, 0.18), side * 0.24);
