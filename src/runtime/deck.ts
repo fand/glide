@@ -41,6 +41,11 @@ export type RunOpts = {
    * hover or input. Default: true if the URL has `?embed`.
    */
   embed?: boolean;
+  /**
+   * Seek bar: click the page counter to show a slider that jumps between
+   * slides. Default: the `seekBar` frontmatter key, else true.
+   */
+  seekBar?: boolean;
 };
 
 export type Direction = 1 | -1;
@@ -58,6 +63,8 @@ export type SwapContext = {
    * moved past `to`.
    */
   mount: () => HTMLElement;
+  /** Skip the transition (seek bar drag). */
+  cut?: boolean;
 };
 
 /**
@@ -560,7 +567,22 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   const stage = el("div", { id: "stage" });
   const domLayer = el("div", { id: "stage-dom" });
   const overlay = el("div", { id: "overlay", class: `theme-${deckTheme}` });
-  const counter = el("div", { class: "counter" });
+  /** Slides the seek bar can reach: all but `<!-- hide -->` ones. */
+  const seekable = slides.flatMap((s, i) => (s.hidden ? [] : [i]));
+  const useSeek = (opts.seekBar ?? meta.seekBar ?? true) && seekable.length > 1;
+  const counter: HTMLElement = useSeek
+    ? el("button", { type: "button", class: "counter", title: "Seek", "aria-expanded": "false" })
+    : el("div", { class: "counter" });
+  const seekBar = useSeek
+    ? el("input", {
+        type: "range",
+        class: "seek-bar",
+        min: "0",
+        max: String(seekable.length - 1),
+        step: "1",
+        "aria-label": "Seek slide",
+      })
+    : null;
   const sectionLabel = el("div", { class: "section-label" });
 
   if (meta.header.length > 0) {
@@ -585,6 +607,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     overlay.append(sectionLabel, bar);
   } else {
     overlay.append(sectionLabel, counter);
+  }
+  if (seekBar) {
+    overlay.insertBefore(seekBar, sectionLabel.nextSibling);
   }
   const help = el("div", { id: "glide-help", role: "dialog", "aria-label": "Keyboard shortcuts" });
   help.innerHTML = HELP_HTML;
@@ -661,6 +686,84 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     preload(nextShown(i, 1));
     preload(nextShown(i, -1));
     return section;
+  }
+
+  /** Move the seek bar's thumb to the current slide (a hidden one: the shown slide before it). */
+  function syncSeek(): void {
+    if (!seekBar) {
+      return;
+    }
+    let pos = 0;
+    seekable.forEach((i, p) => {
+      if (i <= current) {
+        pos = p;
+      }
+    });
+    seekBar.value = String(pos);
+    seekBar.style.setProperty("--seek-progress", String(pos / (seekable.length - 1)));
+    const name = slides[current]?.section;
+    seekBar.setAttribute("aria-valuetext", `${current + 1} / ${slides.length}${name ? `, ${name}` : ""}`);
+  }
+
+  const seekOpen = () => glide.hasAttribute("data-seek-open");
+  function toggleSeek(open = !seekOpen()): void {
+    if (!seekBar || open === seekOpen()) {
+      return;
+    }
+    glide.toggleAttribute("data-seek-open", open);
+    counter.setAttribute("aria-expanded", String(open));
+    if (open) {
+      syncSeek();
+      seekBar.focus({ preventScroll: true });
+    } else if (document.activeElement === seekBar || document.activeElement === counter) {
+      // Give the keys back to the deck; Space on the focused counter would reopen the bar.
+      (document.activeElement as HTMLElement).blur();
+    }
+  }
+  /** A click outside the open seek bar closes it and does not turn the page. */
+  function onSeekOutside(e: MouseEvent): void {
+    const t = e.target;
+    if (!seekOpen() || (t instanceof Node && (seekBar?.contains(t) || counter.contains(t)))) {
+      return;
+    }
+    e.stopPropagation();
+    e.preventDefault();
+    toggleSeek(false);
+  }
+  /**
+   * Where the bar goes, for the CSS: `--seek-right` is the distance from the
+   * overlay's right edge to the counter's left edge (the whole control bar in
+   * embed mode), `--seek-center` from its bottom edge to the counter's middle.
+   */
+  const seekAnchor = seekBar ? (counter.closest<HTMLElement>(".embed-bar") ?? counter) : null;
+  function placeSeek(): void {
+    if (!seekAnchor) {
+      return;
+    }
+    const o = overlay.getBoundingClientRect();
+    const a = seekAnchor.getBoundingClientRect();
+    glide.style.setProperty("--seek-right", `${o.right - a.left}px`);
+    glide.style.setProperty("--seek-center", `${o.bottom - (a.top + a.bottom) / 2}px`);
+  }
+  const seekResize = seekAnchor ? new ResizeObserver(placeSeek) : null;
+  if (seekBar && seekAnchor) {
+    seekResize?.observe(seekAnchor);
+    seekResize?.observe(overlay);
+    counter.addEventListener("click", () => toggleSeek());
+    seekBar.addEventListener("input", () => {
+      const to = seekable[Number(seekBar.value)];
+      if (to !== undefined && to !== current) {
+        go(to, 0, true);
+      }
+    });
+    seekBar.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        toggleSeek(false);
+      }
+    });
+    // Capture, so it runs before the deck's own click handler.
+    window.addEventListener("click", onSeekOutside, true);
   }
 
   function scrollSlide(dir: 1 | -1): void {
@@ -763,7 +866,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
 
   /** Go to slide `index` with `startStep` steps shown (clamped to its count). */
-  function go(index: number, startStep: number): void {
+  function go(index: number, startStep: number, cut = false): void {
     if (slides.length === 0) {
       return;
     }
@@ -777,6 +880,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     current = to;
     step = Math.max(0, Math.min(stepsOf(to), Math.trunc(startStep)));
     writeHash();
+    syncSeek();
 
     if (from < 0) {
       mountSlide(to);
@@ -793,6 +897,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       stage,
       current: mounted,
       mount: () => (current === to ? mountSlide(to) : (mounted as HTMLElement)),
+      cut,
     };
     const handler = swap;
     if (handler) {
@@ -1121,6 +1226,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("click", onSeekOutside, true);
+      seekResize?.disconnect();
       stopLazyStart();
       glide.remove();
       cssLink?.remove();

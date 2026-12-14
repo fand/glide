@@ -23,3 +23,13 @@ duration: 0.4
   <li data-step>a</li>
   <li data-step>b</li>
 </ul>
+
+---
+
+<!-- hide -->
+
+# Five (hidden)
+
+---
+
+# Six

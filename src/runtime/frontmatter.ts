@@ -45,6 +45,8 @@ export type Frontmatter = {
   template?: string;
   /** Scripts run once when the deck starts (also in print mode), relative to the markdown. `.mjs` loads as a module. */
   scripts: string[];
+  /** `seekBar: false` turns off the seek bar on the page counter. Unset = on. */
+  seekBar?: boolean;
   /** Page size in px for print mode (`printSize: 960x540`). Unset = DEFAULT_PRINT_SIZE. */
   printSize?: PrintSize;
   /** Custom shaders from `transitionDefs`: name -> path, relative to the markdown. */
@@ -318,6 +320,10 @@ export function parseFrontmatter(md: string): { meta: Frontmatter; body: string 
         } else {
           inScripts = true;
         }
+        break;
+      case "seekBar":
+      case "seek_bar":
+        meta.seekBar = value.toLowerCase() !== "false";
         break;
       case "printSize":
       case "print_size":

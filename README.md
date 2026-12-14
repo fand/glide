@@ -154,7 +154,7 @@ Right
 ```
 
 - Slides split on `---` lines (ignored inside code fences).
-- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `meta` (description, OG image, URL; see [Meta tags](#meta-tags)), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `template` (HTML page the deck goes into, see [HTML template](#html-template)), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
+- Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `meta` (description, OG image, URL; see [Meta tags](#meta-tags)), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `template` (HTML page the deck goes into, see [HTML template](#html-template)), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `seekBar` (`false` turns off the [seek bar](#seek-bar)), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
 - Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->` (`A | B` for a different back one, see [Going back](#going-back)), `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`, `<!-- hide -->`. They override the frontmatter.
 - `<!-- hide -->` (or `<!-- hide: true -->`): ←/→, swipe, Home/End skip the slide while presenting. It stays in print / PDF and keeps its page number, and `#N` still opens it.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
@@ -235,9 +235,40 @@ template: ./page.html
 - Touch: swipe left / right to go forward / back; tap the right / left side like a click. A vertical swipe scrolls a tall slide. A touch that moves more than 10 px is not a tap.
 - `f`: fullscreen (`Esc` exits)
 - `?`: show the keys; any key or click closes it
+- Click the page counter to open the [seek bar](#seek-bar)
 - `⌘P` / `Ctrl+P`: print all slides, one per page (see [PDF export](#pdf-export)). Works even while a text field has focus.
 - Clicks on links, form controls, `canvas`, `video`, `audio`, `iframe`, `summary`, `label`, elements with `tabindex`, and anything inside `[data-glide-interactive]` do not turn the page, by click, tap or swipe. Neither does a drag (text selection, slider).
 - Keys go to a focused text field, slider or select, and `Space` / `Enter` to a focused button or link. Press `Esc` to give the keys back to the deck. Inside `[data-glide-interactive]`, the deck ignores all keys.
+
+### Seek bar
+
+Click the page counter (bottom right) to show a slider in the footer. Drag it to jump between slides.
+
+- Dragging cuts between slides, with no transition. A slide opens at step 0.
+- It skips `<!-- hide -->` slides.
+- `Esc`, a click outside the bar, or another click on the counter closes it. That click does not turn the page.
+- Not shown in print mode or in a deck with one slide.
+- Turn it off with `seekBar: false` in the frontmatter, or `run(md, { seekBar: false })`.
+
+Style it from your `css:` file. Colors and sizes are custom properties on `.seek-bar`:
+
+| Property | Default | |
+|---|---|---|
+| `--seek-fill` | `var(--fg)` | The line up to the thumb, and the thumb |
+| `--seek-track` | `var(--border)` | The rest of the line |
+| `--seek-track-size` | `2px` | Line thickness |
+| `--seek-thumb-size` | `0.7rem` | Thumb diameter |
+| `--seek-height` | `1.6rem` | Height of the hit area |
+
+```css
+.seek-bar { --seek-fill: hotpink; --seek-thumb-size: 1rem; }
+```
+
+For more, write rules for `.seek-bar` and its parts (`::-webkit-slider-thumb`, `::-webkit-slider-runnable-track`, `::-moz-range-thumb`, ...). glide's own rules are as weak as a single class, so yours win without `!important`.
+
+- The bar is `<input type="range" class="seek-bar">` in `#overlay`. The counter is `<button class="counter">`.
+- `#glide` has `data-seek-open` while the bar is open.
+- glide sets these on `#glide`; read them, don't set them: `--seek-right` (px from the overlay's right edge to the counter's left edge; the whole control bar in embed mode), `--seek-center` (px from the overlay's bottom to the counter's middle), and `--seek-progress` (0–1, on the bar).
 
 ## Steps
 

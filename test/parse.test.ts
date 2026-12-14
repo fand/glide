@@ -293,6 +293,12 @@ test("params by name win over words", (t) => {
   assert.deepEqual(resolveTransition({ name: "glitch", args: [], params: { amount: 2 } })?.params, { amount: 2 });
 });
 
+test("seekBar", () => {
+  assert.equal(parseFrontmatter("---\ntitle: a\n---\n").meta.seekBar, undefined);
+  assert.equal(parseFrontmatter("---\nseekBar: false\n---\n").meta.seekBar, false);
+  assert.equal(parseFrontmatter("---\nseek_bar: true\n---\n").meta.seekBar, true);
+});
+
 test("printSize", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   assert.deepEqual(parseFrontmatter("---\nprintSize: 960x540\n---\n").meta.printSize, { width: 960, height: 540 });
