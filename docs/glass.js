@@ -4,13 +4,14 @@
   const veil = document.getElementById("docs-veil");
   const canvas = document.getElementById("docs-glass");
   const nav = document.getElementById("docs-nav");
+  // Back to front. Each palette pairs its dominant hue with warm and cool accents.
   const palettes = {
-    pearl: { name: "Pearl", a: "#a6b9ce", b: "#d7dce5" },
-    glacier: { name: "Glacier", a: "#78bff0", b: "#a4dfe8" },
-    iris: { name: "Iris", a: "#aa9ce8", b: "#a0c8f0" },
-    lagoon: { name: "Lagoon", a: "#72c9bd", b: "#b2ddd1" },
-    rose: { name: "Rose", a: "#e7afc5", b: "#c6b6e8" },
-    amber: { name: "Amber", a: "#edc28c", b: "#e8b2a4" },
+    pearl:   { name: "Pearl",   colors: ["#f0b892", "#a3b7d3", "#a9dfd7", "#b6a5dc", "#edacb2", "#b2cfe6"] },
+    glacier: { name: "Glacier", colors: ["#ff7656", "#44b7f9", "#50dec9", "#9973eb", "#ffb445", "#58c6f2"] },
+    iris:    { name: "Iris",    colors: ["#ff9343", "#975dfa", "#76c6ff", "#56d5c2", "#ff6485", "#ad8bf8"] },
+    lagoon:  { name: "Lagoon",  colors: ["#ff705e", "#22ceb6", "#6e90ed", "#27c9e8", "#ffae34", "#48d9ac"] },
+    rose:    { name: "Rose",    colors: ["#53cde5", "#eb659e", "#ffa860", "#997bee", "#64d4c1", "#ff8a94"] },
+    amber:   { name: "Amber",   colors: ["#659aff", "#ffb43e", "#ef7378", "#9685f6", "#39cdbd", "#ff9c48"] },
   };
   let palette = "glacier";
   try {
@@ -47,27 +48,15 @@
     precision highp float;
     uniform sampler2D u_back;
     uniform vec2 u_resolution;
-    uniform vec3 u_base, u_tintA, u_tintB;
+    uniform vec3 u_base, u_tints[6];
     uniform float u_time, u_dark, u_strength;
     uniform int u_layer;
     out vec4 fragColor;
 
-    // Fixed offsets and hue shifts keep the composition stable across redraws.
-    const vec3 sheets[6] = vec3[6](
-      vec3(-2.65,  0.85, -0.75),
-      vec3( 1.55, -2.10,  1.12),
-      vec3( 2.80,  1.35, -0.12),
-      vec3(-1.20, -1.85,  0.65),
-      vec3(-0.75,  2.55, -1.08),
-      vec3( 2.05, -0.60,  0.22)
+    const vec2 sheets[6] = vec2[6](
+      vec2(-2.65,  0.85), vec2( 1.55, -2.10), vec2( 2.80,  1.35),
+      vec2(-1.20, -1.85), vec2(-0.75,  2.55), vec2( 2.05, -0.60)
     );
-    vec3 shiftHue(vec3 rgb, float angle) {
-      vec3 axis = vec3(0.57735027);
-      vec3 gray = vec3(dot(rgb, vec3(1.0 / 3.0)));
-      // Keep the hues distinct even at low opacity.
-      vec3 chroma = (rgb - gray) * cos(angle) + cross(axis, rgb) * sin(angle);
-      return clamp(gray + chroma * 1.9, 0.0, 1.0);
-    }
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
     }
@@ -78,28 +67,42 @@
     vec3 backdrop(vec2 uv) {
       float light = exp(-dot((uv - vec2(0.77, 0.74)) * vec2(1.1, 1.0),
                             (uv - vec2(0.77, 0.74)) * vec2(1.1, 1.0)) * 4.0);
-      return mix(u_base, u_tintB, light * mix(0.07, 0.025, u_dark));
+      return mix(u_base, u_tints[5], light * mix(0.07, 0.025, u_dark));
     }
-    vec3 frost(vec2 uv, float radius) {
-      vec2 d = radius / u_resolution;
-      vec3 c = texture(u_back, uv).rgb * 0.24;
-      c += texture(u_back, uv + vec2(d.x, 0.0)).rgb * 0.12;
-      c += texture(u_back, uv - vec2(d.x, 0.0)).rgb * 0.12;
-      c += texture(u_back, uv + vec2(0.0, d.y)).rgb * 0.12;
-      c += texture(u_back, uv - vec2(0.0, d.y)).rgb * 0.12;
-      c += texture(u_back, uv + d * 0.707).rgb * 0.07;
-      c += texture(u_back, uv - d * 0.707).rgb * 0.07;
-      c += texture(u_back, uv + vec2(d.x, -d.y) * 0.707).rgb * 0.07;
-      c += texture(u_back, uv + vec2(-d.x, d.y) * 0.707).rgb * 0.07;
-      return c;
+    // Six overlapping spectral bands, violet to red. Normalize the response
+    // per channel so uniform light stays neutral even after several passes.
+    const vec3 spectrum[6] = vec3[6](
+      vec3(0.16, 0.01, 0.86), vec3(0.01, 0.28, 1.00),
+      vec3(0.00, 0.92, 0.45), vec3(0.48, 1.00, 0.04),
+      vec3(1.00, 0.48, 0.00), vec3(0.96, 0.04, 0.01)
+    );
+    vec3 disperse(vec2 uv, vec2 direction, float spread) {
+      vec3 light = vec3(0.0), response = vec3(0.0), depth = vec3(0.0);
+      vec2 blur = vec2(-direction.y, direction.x) * 1.7 / u_resolution;
+      for (int i = 0; i < 6; ++i) {
+        // Cauchy dispersion relative to green, with wavelengths in micrometers.
+        float wavelength = 0.43 + float(i) * 0.045;
+        float bend = 1.0 / (wavelength * wavelength) - 1.0 / (0.55 * 0.55);
+        vec2 pos = uv + direction * bend * spread / u_resolution;
+        vec4 sampleLight = (texture(u_back, pos + blur) + texture(u_back, pos - blur)) * 0.5;
+        light += spectrum[i] * sampleLight.rgb;
+        depth += spectrum[i] * sampleLight.a;
+        response += spectrum[i];
+      }
+      // Alpha stores the accumulated glass thickness. Only rays crossing a
+      // buried edge differ in thickness and produce a colored fringe.
+      depth /= response;
+      vec3 fringe = depth - vec3(dot(depth, vec3(1.0 / 3.0)));
+      return light / response + fringe * 0.54;
     }
     void main() {
       vec2 uv = gl_FragCoord.xy / u_resolution;
       if (u_layer < 0) {
-        fragColor = vec4(backdrop(uv), 1.0);
+        fragColor = vec4(backdrop(uv), 0.0);
         return;
       }
-      vec3 color = texture(u_back, uv).rgb;
+      vec4 back = texture(u_back, uv);
+      vec3 color = back.rgb;
       // A true isometric camera: equal angles to all three world axes.
       vec3 right = vec3(0.70710678, 0.0, -0.70710678);
       vec3 up = vec3(-0.40824829, 0.81649658, -0.40824829);
@@ -112,9 +115,8 @@
       float layer = float(u_layer);
       float height = (layer - 2.5) * 0.34;
       // Plates translate on their own plane; the camera and orientation stay fixed.
-      vec3 sheet = sheets[u_layer];
-      float drift = u_time * 1.2;
-      vec2 center = sheet.xy + vec2(
+      float drift = u_time * 1.8;
+      vec2 center = sheets[u_layer] + vec2(
         sin(drift * 0.075 + layer * 1.17) * 0.62,
         cos(drift * 0.058 + layer * 0.93) * 0.46
       );
@@ -125,32 +127,36 @@
       vec2 p = topHit.xz - center;
       float d = roundedBox(p, size);
       float bottom = roundedBox(bottomHit.xz - center, size);
-      float aa = viewHeight / u_resolution.y * 0.85;
+      float aa = max(0.028, viewHeight / u_resolution.y * 1.5);
       float face = 1.0 - smoothstep(-aa, aa, d);
       float side = max(0.0, 1.0 - smoothstep(-aa, aa, bottom) - face);
       float shadow = (1.0 - smoothstep(-0.02, 0.19, bottom)) * (1.0 - face);
-      color *= 1.0 - shadow * mix(0.035, 0.07, u_dark);
-      vec3 tint = shiftHue(mix(u_tintA, u_tintB, layer / 5.0), sheet.z);
+      color *= 1.0 - shadow * mix(0.016, 0.036, u_dark);
+      vec3 tint = u_tints[u_layer];
       if (face > 0.0) {
         vec2 normal = normalize(p / (size * size) + vec2(0.001));
         vec2 projected = vec2(0.707 * (normal.x - normal.y), -0.408 * (normal.x + normal.y));
         float rim = exp(-abs(d) * 23.0);
         float grain = hash(floor(p * 150.0)) - 0.5;
-        vec2 refracted = uv + projected * (0.002 + rim * 0.007) + grain * 0.0007;
-        vec3 glass = frost(refracted, mix(3.5, 6.5, layer / 5.0));
-        glass = mix(glass, tint, mix(0.10, 0.14, u_dark));
+        vec2 direction = normalize(vec2(0.25, -1.0) + projected * 0.68);
+        vec2 refracted = uv + projected * (0.002 + rim * 0.004) + grain * 0.0015;
+        float spread = clamp(u_resolution.y * 0.006, 2.5, 7.0) * (1.0 + rim * 0.4);
+        vec3 glass = u_layer == 0 ? color : disperse(refracted, direction, spread);
+        // Let the outward ends carry more color, leaving the shared center clear.
+        float wash = smoothstep(0.0, 0.85, dot(p / size, normalize(sheets[u_layer])));
+        glass = mix(glass, tint, mix(0.055, 0.072, u_dark) + wash * 0.11);
         // Broad diffuse reflection and fine, stable surface grain suggest ground glass.
         float band = (p.x * 0.42 + p.y * 0.7 + 0.2) * 0.7;
         float sheen = exp(-band * band);
-        glass = mix(glass, vec3(1.0), sheen * mix(0.07, 0.035, u_dark));
+        glass = mix(glass, vec3(1.0), sheen * mix(0.044, 0.022, u_dark));
         glass += grain * mix(0.008, 0.005, u_dark);
-        float edge = exp(-abs(d + 0.012) * 105.0);
-        glass = mix(glass, mix(tint, vec3(1.0), 0.7), edge * 0.48);
-        color = mix(color, glass, face * 0.62);
+        float edge = exp(-abs(d + 0.018) * 40.0);
+        glass = mix(glass, mix(tint, vec3(1.0), 0.7), edge * 0.14);
+        color = mix(color, glass, face * 0.85);
       }
-      color = mix(color, mix(color * 0.86, tint, 0.28), side * 0.48);
+      color = mix(color, mix(color * 0.92, tint, 0.18), side * 0.24);
       if (u_layer == 5) color = mix(backdrop(uv), color, u_strength);
-      fragColor = vec4(color, 1.0);
+      fragColor = vec4(color, u_layer == 5 ? 1.0 : back.a + face / 6.0);
     }`;
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -167,15 +173,17 @@
   let pageHidden = false;
   let base = [0.96, 0.98, 1];
   let dark = 0;
+  let tints;
 
   const rgb = hex => hex.match(/[a-f\d]{2}/gi).map(v => parseInt(v, 16) / 255);
   function readColors() {
     const values = getComputedStyle(veil).backgroundColor.match(/[\d.]+/g);
     if (values) base = values.slice(0, 3).map(v => Number(v) / 255);
     dark = base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 < 0.4 ? 1 : 0;
-    const colors = palettes[palette];
-    veil.style.setProperty("--glass-tint", colors.a);
-    veil.style.setProperty("--glass-tint-secondary", colors.b);
+    const { colors } = palettes[palette];
+    tints = colors.flatMap(rgb);
+    veil.style.setProperty("--glass-tint", colors[0]);
+    veil.style.setProperty("--glass-tint-secondary", colors[1]);
     veil.dataset.palette = palette;
   }
   function releaseTargets() {
@@ -227,7 +235,7 @@
       for (const shader of shaders) gl.attachShader(program, shader);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-      for (const name of ["back", "resolution", "base", "tintA", "tintB", "time", "dark", "strength", "layer"]) {
+      for (const name of ["back", "resolution", "base", "tints", "time", "dark", "strength", "layer"]) {
         uniforms[name] = gl.getUniformLocation(program, "u_" + name);
       }
       allocate();
@@ -258,8 +266,7 @@
     gl.uniform1i(uniforms.back, 0);
     gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
     gl.uniform3fv(uniforms.base, base);
-    gl.uniform3fv(uniforms.tintA, rgb(palettes[palette].a));
-    gl.uniform3fv(uniforms.tintB, rgb(palettes[palette].b));
+    gl.uniform3fv(uniforms.tints, tints);
     gl.uniform1f(uniforms.time, time);
     gl.uniform1f(uniforms.dark, dark);
     gl.uniform1f(uniforms.strength, document.body.classList.contains("docs-preview") ? 1 : 0.64);
