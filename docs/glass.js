@@ -1,6 +1,6 @@
 /* Shared WebGL background: orthographic glass, composited back to front. */
 (() => {
-  if (glide.print) return;
+  if (glide.print || glide.embed) return;
   const veil = document.getElementById("docs-veil");
   const canvas = document.getElementById("docs-glass");
   const nav = document.getElementById("docs-nav");
@@ -52,6 +52,22 @@
     uniform int u_layer;
     out vec4 fragColor;
 
+    // Fixed offsets and hue shifts keep the composition stable across redraws.
+    const vec3 sheets[6] = vec3[6](
+      vec3(-2.65,  0.85, -0.75),
+      vec3( 1.55, -2.10,  1.12),
+      vec3( 2.80,  1.35, -0.12),
+      vec3(-1.20, -1.85,  0.65),
+      vec3(-0.75,  2.55, -1.08),
+      vec3( 2.05, -0.60,  0.22)
+    );
+    vec3 shiftHue(vec3 rgb, float angle) {
+      vec3 axis = vec3(0.57735027);
+      vec3 gray = vec3(dot(rgb, vec3(1.0 / 3.0)));
+      // Keep the hues distinct even at low opacity.
+      vec3 chroma = (rgb - gray) * cos(angle) + cross(axis, rgb) * sin(angle);
+      return clamp(gray + chroma * 1.9, 0.0, 1.0);
+    }
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
     }
@@ -96,9 +112,11 @@
       float layer = float(u_layer);
       float height = (layer - 2.5) * 0.34;
       // Plates translate on their own plane; the camera and orientation stay fixed.
-      vec2 center = vec2(
-        sin(u_time * 0.075 + layer * 1.17) * 0.62 + (layer - 2.5) * 0.12,
-        cos(u_time * 0.058 + layer * 0.93) * 0.46 - (layer - 2.5) * 0.1
+      vec3 sheet = sheets[u_layer];
+      float drift = u_time * 1.2;
+      vec2 center = sheet.xy + vec2(
+        sin(drift * 0.075 + layer * 1.17) * 0.62,
+        cos(drift * 0.058 + layer * 0.93) * 0.46
       );
       // Oversized sheets extend beyond the viewport, including on wide displays.
       vec2 size = vec2(4.6, 3.3) * max(1.0, aspect / 1.8);
@@ -111,8 +129,8 @@
       float face = 1.0 - smoothstep(-aa, aa, d);
       float side = max(0.0, 1.0 - smoothstep(-aa, aa, bottom) - face);
       float shadow = (1.0 - smoothstep(-0.02, 0.19, bottom)) * (1.0 - face);
-      color *= 1.0 - shadow * mix(0.055, 0.1, u_dark);
-      vec3 tint = mix(u_tintA, u_tintB, layer / 5.0);
+      color *= 1.0 - shadow * mix(0.035, 0.07, u_dark);
+      vec3 tint = shiftHue(mix(u_tintA, u_tintB, layer / 5.0), sheet.z);
       if (face > 0.0) {
         vec2 normal = normalize(p / (size * size) + vec2(0.001));
         vec2 projected = vec2(0.707 * (normal.x - normal.y), -0.408 * (normal.x + normal.y));
@@ -122,14 +140,15 @@
         vec3 glass = frost(refracted, mix(3.5, 6.5, layer / 5.0));
         glass = mix(glass, tint, mix(0.10, 0.14, u_dark));
         // Broad diffuse reflection and fine, stable surface grain suggest ground glass.
-        float sheen = exp(-pow((p.x * 0.42 + p.y * 0.7 + 0.2) * 0.7, 2.0));
+        float band = (p.x * 0.42 + p.y * 0.7 + 0.2) * 0.7;
+        float sheen = exp(-band * band);
         glass = mix(glass, vec3(1.0), sheen * mix(0.07, 0.035, u_dark));
         glass += grain * mix(0.008, 0.005, u_dark);
         float edge = exp(-abs(d + 0.012) * 105.0);
         glass = mix(glass, mix(tint, vec3(1.0), 0.7), edge * 0.48);
-        color = mix(color, glass, face);
+        color = mix(color, glass, face * 0.62);
       }
-      color = mix(color, mix(color * 0.86, tint, 0.28), side * 0.72);
+      color = mix(color, mix(color * 0.86, tint, 0.28), side * 0.48);
       if (u_layer == 5) color = mix(backdrop(uv), color, u_strength);
       fragColor = vec4(color, 1.0);
     }`;

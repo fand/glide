@@ -24,7 +24,7 @@
         const backdrop = document.getElementById("docs-backdrop");
         const veil = document.getElementById("docs-veil");
 
-        if (glide.print) {
+        if (glide.print || glide.embed) {
           nav.hidden = button.hidden = backdrop.hidden = veil.hidden = true;
           return;
         }
@@ -32,7 +32,7 @@
         // The first h1 / h2 of a slide. Parse in a <template>, so scripts and images do not run or load.
         const tpl = document.createElement("template");
         const headingOf = (s) => {
-          for (const html of [s.htmlHead, s.html]) {
+          for (const html of [s.htmlHead, s.html, s.htmlRight]) {
             if (!html) continue;
             tpl.innerHTML = html;
             const h = tpl.content.querySelector("h1, h2");

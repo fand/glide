@@ -108,7 +108,7 @@ body.docs-preview #docs-veil { z-index: 5; }
 #docs-nav .background-controls button:disabled { cursor: default; }
 .background-controls :is(button, select):focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 
-#glide, #glide .slide {
+#glide:not(.embed), #glide:not(.embed) .slide {
   background: transparent;
 }
 
@@ -195,16 +195,54 @@ body.docs-preview #docs-veil { z-index: 5; }
 
 .docs .slide canvas.docs-demo {
   display: block;
-  width: 100%;
-  max-width: 240px;
+  width: 7rem;
   height: auto;
-  margin: 0 auto 1rem;
-  border-radius: 14px;
+  margin: 0 0 1rem;
+  border-radius: 0.4rem;
   background: var(--code-bg);
 }
 
-#glide .slide.layout-two-column:has(canvas.docs-demo) {
-  grid-template-columns: 3fr 2fr;
+/* The top slide: Markdown on the left, the result on the right, both in the
+   middle of the window. */
+#glide .slide.layout-two-column:has(h1) {
+  align-items: center;
+  --code-scale: 1.15;
+}
+
+/* Embedded (?embed): the window is small, so scale the text with it, like a
+   plain glide deck. :root beats the narrow-window rule above. */
+html:root:has(#glide.embed) {
+  font-size: min(2.2vw, 3.9dvh);
+}
+#glide.embed .slide.layout-two-column {
+  grid-template-columns: 1fr 1fr;
+}
+#glide.embed .slide.layout-two-column > .col:first-child,
+#glide.embed .slide.layout-two-column > .col:first-child + .col {
+  grid-row: 1 / -1;
+}
+#glide.embed .slide:is(.layout-normal, .layout-center, .layout-two-column) {
+  padding: 2rem 5%;
+}
+#glide.embed .slide pre code.hljs {
+  font-size: calc(0.6rem * var(--code-scale, 1));
+}
+#glide.embed .slide :not(pre) > code {
+  font-size: 0.85em;
+}
+#glide.embed .slide table {
+  display: table;
+  font-size: 0.75em;
+}
+
+/* The embedded deck on the Embed slide. */
+.slide iframe.docs-embed {
+  display: block;
+  width: min(100%, 22rem);
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
 }
 
 /* Keep explicit theme examples intact; only the docs' latte code palette changes. */
@@ -477,7 +515,7 @@ body.docs-preview #docs-veil { z-index: 5; }
   #glide .slide.layout-center > h1 {
     font-size: 4rem;
   }
-  #glide .slide.layout-two-column, #glide .slide.layout-two-column:has(canvas.docs-demo) {
+  #glide .slide.layout-two-column {
     grid-template-columns: minmax(0, 1fr);
   }
   #glide .slide.layout-two-column > .col {
