@@ -14,7 +14,7 @@ test("glide build docs/index.md", { skip: !fs.existsSync(cli) ? "run pnpm build 
   const r = spawnSync(process.execPath, [cli, "build", "-o", out, md], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stderr, /missing file/);
-  for (const f of ["index.html", "glide.js", "docs.css"]) {
+  for (const f of ["index.html", "glide.js", "docs.css", "glass.js"]) {
     assert.ok(fs.existsSync(path.join(out, f)), f);
   }
   // The site is served under /glide/ on GitHub Pages: no root-relative URLs.

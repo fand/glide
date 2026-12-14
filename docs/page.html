@@ -2,208 +2,20 @@
 <html lang="en">
   <head>
     <meta name="glide">
+    <!-- Load layout styles before the first paint, including the menu outside the deck. -->
+    <link rel="stylesheet" href="./docs.css">
     <!-- No favicon file yet; an empty one stops the /favicon.ico 404. -->
     <link rel="icon" href="data:,">
-    <meta name="theme-color" content="#eff1f5">
-    <style>
-      /* The menu has no box: its text sits on the slide. The script puts the
-         theme class of the slide on screen (theme-latte, theme-mocha, ...) on
-         the menu, so --fg, --muted, --accent and --bg match the slide.
-         Sizes in px: the deck's rem follows the window. */
-      #docs-nav {
-        position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 10;
-        box-sizing: border-box;
-        width: 240px;
-        padding: 48px 0 32px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: none;
-        color: var(--muted);
-        font: 16px/1.4 Inter, Avenir, "Helvetica Neue", Helvetica, Arial, sans-serif;
-        -webkit-font-smoothing: antialiased;
-        /* Keeps the text readable while a transition mixes two themes. */
-        text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg);
-      }
-      #docs-nav .brand {
-        margin: 0 24px 28px 38px;
-        color: var(--accent);
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-      }
-      #docs-nav ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      #docs-nav a {
-        display: block;
-        border-left: 3px solid transparent;
-        color: inherit;
-        text-decoration: none;
-        transition: color 0.2s;
-      }
-      #docs-nav a:hover {
-        color: var(--fg);
-      }
-      #docs-nav a:focus-visible,
-      #docs-menu:focus-visible {
-        outline: 2px solid var(--link);
-        outline-offset: -2px;
-      }
-
-      /* Section rows: a chevron, then the name. */
-      #docs-nav .section {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 7px 16px 7px 13px;
-      }
-      #docs-nav .chevron {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        transition: transform 0.2s;
-      }
-      #docs-nav .section[aria-expanded="true"] .chevron {
-        transform: rotate(90deg);
-      }
-      #docs-nav .section.current {
-        color: var(--fg);
-      }
-      /* Closed: the section row stands for the current page. */
-      #docs-nav .section.current[aria-expanded="false"] {
-        border-left-color: var(--accent);
-        font-weight: 600;
-      }
-
-      /* Page links: nested, smaller and quieter. The grid row animates the height. */
-      #docs-nav .pages-box {
-        display: grid;
-        grid-template-rows: 0fr;
-        visibility: hidden;
-        transition: grid-template-rows 0.2s ease, visibility 0s 0.2s;
-      }
-      #docs-nav .expanded > .pages-box {
-        grid-template-rows: 1fr;
-        /* inherit, not visible: the closed drawer must hide these too. */
-        visibility: inherit;
-        transition: grid-template-rows 0.2s ease;
-      }
-      #docs-nav .pages {
-        min-height: 0;
-        overflow: hidden;
-      }
-      #docs-nav .pages a {
-        padding: 4px 16px 4px 47px;
-        font-size: 14px;
-        opacity: 0.85;
-      }
-      #docs-nav .pages li:last-child a {
-        margin-bottom: 8px;
-      }
-      #docs-nav .pages a[aria-current="page"] {
-        border-left-color: var(--accent);
-        color: var(--fg);
-        font-weight: 600;
-        opacity: 1;
-      }
-
-      #docs-menu,
-      #docs-backdrop {
-        display: none;
-      }
-
-      /* Narrow window: the menu is a drawer, opened by the button. The drawer
-         covers slide content, so it has a background. Keep in sync with docs.css. */
-      @media (max-width: 1099px) {
-        #docs-menu {
-          position: fixed;
-          top: 10px;
-          left: 10px;
-          z-index: 11;
-          display: grid;
-          place-items: center;
-          width: 40px;
-          height: 40px;
-          padding: 0;
-          border: 0;
-          border-radius: 8px;
-          background: var(--bg);
-          color: var(--fg);
-          cursor: pointer;
-        }
-        #docs-menu svg {
-          width: 20px;
-          height: 20px;
-        }
-        #docs-nav {
-          width: min(280px, 85vw);
-          padding-top: 72px;
-          background: var(--bg);
-          box-shadow: 0 0 24px rgb(76 79 105 / 0.25);
-          text-shadow: none;
-          transform: translateX(-100%);
-          visibility: hidden;
-          transition: transform 0.2s ease, visibility 0s 0.2s;
-        }
-        #docs-nav.open {
-          transform: none;
-          visibility: visible;
-          transition: transform 0.2s ease;
-        }
-        /* Big enough to read and tap. */
-        #docs-nav .section {
-          min-height: 48px;
-          box-sizing: border-box;
-          font-size: 18px;
-        }
-        #docs-nav .pages a {
-          display: flex;
-          align-items: center;
-          min-height: 44px;
-          box-sizing: border-box;
-          font-size: 16px;
-        }
-        #docs-backdrop.open {
-          position: fixed;
-          inset: 0;
-          z-index: 9;
-          display: block;
-          background: rgb(76 79 105 / 0.3);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #docs-nav,
-        #docs-nav.open,
-        #docs-nav .chevron,
-        #docs-nav .pages-box,
-        #docs-nav .expanded > .pages-box {
-          transition: none;
-        }
-      }
-
-      /* Print and PDF show every slide; no menu there. */
-      html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop),
-      :is(#docs-nav, #docs-menu, #docs-backdrop)[hidden] {
-        display: none;
-      }
-      @media print {
-        #docs-nav, #docs-menu, #docs-backdrop { display: none; }
-      }
-    </style>
+    <meta name="theme-color" content="#f5f9ff">
   </head>
-  <body>
-    <button id="docs-menu" class="theme-latte" type="button" aria-label="Menu" aria-expanded="false" aria-controls="docs-nav">
+  <body class="docs">
+    <div id="docs-veil" class="theme-latte" aria-hidden="true"><canvas id="docs-glass" hidden></canvas></div>
+    <button id="docs-menu" hidden class="theme-latte" type="button" aria-label="Menu" aria-expanded="false" aria-controls="docs-nav">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <div id="docs-backdrop"></div>
     <!-- data-glide-interactive: the deck ignores keys while focus is in the menu. -->
-    <nav id="docs-nav" class="theme-latte" aria-label="Docs" data-glide-interactive></nav>
+    <nav id="docs-nav" hidden class="theme-latte" aria-label="Docs" data-glide-interactive></nav>
 
     <div id="glide-root"></div>
 
@@ -212,10 +24,10 @@
         const nav = document.getElementById("docs-nav");
         const button = document.getElementById("docs-menu");
         const backdrop = document.getElementById("docs-backdrop");
+        const veil = document.getElementById("docs-veil");
 
-        // No menu in print, or when the deck is embedded (?embed).
         if (glide.print || glide.embed) {
-          nav.hidden = button.hidden = backdrop.hidden = true;
+          backdrop.hidden = veil.hidden = true;
           return;
         }
 
@@ -318,12 +130,12 @@
           revealLater(link ?? sec?.row);
         };
 
-        // Use the theme of slide `i` for the menu and the button.
+        // Keep the shared background and navigation in the current slide’s theme.
         const deckTheme = [...glide.el.classList].find((c) => c.startsWith("theme-"));
         const setTheme = (i) => {
           const t = glide.slides[i]?.theme;
           const cls = t ? `theme-${t}` : deckTheme;
-          for (const e of [nav, button]) {
+          for (const e of [nav, button, veil]) {
             e.className = e.className.replace(/\btheme-\S+/, "").trim();
             if (cls) e.classList.add(cls);
           }
@@ -391,7 +203,9 @@
         });
         highlight(glide.current);
         setTheme(glide.current);
+        nav.hidden = button.hidden = false;
       })();
     </script>
+    <script src="./glass.js"></script>
   </body>
 </html>

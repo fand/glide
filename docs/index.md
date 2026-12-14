@@ -5,7 +5,6 @@ theme: latte
 transition: crossfade
 duration: 0.2
 template: ./page.html
-css: ./docs.css
 header:
   - [GitHub](https://github.com/fand/glide)
 meta:
