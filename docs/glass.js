@@ -3,41 +3,7 @@
   if (glide.print || glide.embed) return;
   const veil = document.getElementById("docs-veil");
   const canvas = document.getElementById("docs-glass");
-  const nav = document.getElementById("docs-nav");
-  // Back to front. Each palette pairs its dominant hue with warm and cool accents.
-  const palettes = {
-    pearl:   { name: "Pearl",   colors: ["#f0b892", "#a3b7d3", "#a9dfd7", "#b6a5dc", "#edacb2", "#b2cfe6"] },
-    glacier: { name: "Glacier", colors: ["#ff7656", "#44b7f9", "#50dec9", "#9973eb", "#ffb445", "#58c6f2"] },
-    iris:    { name: "Iris",    colors: ["#ff9343", "#975dfa", "#76c6ff", "#56d5c2", "#ff6485", "#ad8bf8"] },
-    lagoon:  { name: "Lagoon",  colors: ["#ff705e", "#22ceb6", "#6e90ed", "#27c9e8", "#ffae34", "#48d9ac"] },
-    rose:    { name: "Rose",    colors: ["#53cde5", "#eb659e", "#ffa860", "#997bee", "#64d4c1", "#ff8a94"] },
-    amber:   { name: "Amber",   colors: ["#659aff", "#ffb43e", "#ef7378", "#9685f6", "#39cdbd", "#ff9c48"] },
-  };
-  let palette = "glacier";
-  try {
-    const saved = localStorage.getItem("glide-docs-glass");
-    if (Object.hasOwn(palettes, saved)) palette = saved;
-  } catch {}
-
-  const controls = document.createElement("div");
-  controls.className = "background-controls";
-  const label = document.createElement("label");
-  label.htmlFor = "docs-glass-palette";
-  label.textContent = "Glass color";
-  const select = document.createElement("select");
-  select.id = label.htmlFor;
-  for (const [value, item] of Object.entries(palettes)) {
-    select.add(new Option(item.name, value));
-  }
-  select.value = palette;
-  const preview = document.createElement("button");
-  preview.type = "button";
-  preview.className = "glass-preview";
-  preview.textContent = "Show background";
-  preview.setAttribute("aria-pressed", "false");
-  const motion = nav.querySelector(".motion-toggle");
-  controls.append(label, select, preview, motion);
-  nav.append(controls);
+  const iris = ["#ff9343", "#975dfa", "#76c6ff", "#56d5c2", "#ff6485", "#ad8bf8"];
 
   const vertexSource = `#version 300 es
     void main() {
@@ -49,7 +15,7 @@
     uniform sampler2D u_back;
     uniform vec2 u_resolution;
     uniform vec3 u_base, u_tints[6];
-    uniform float u_time, u_dark, u_strength;
+    uniform float u_time, u_dark;
     uniform int u_layer;
     out vec4 fragColor;
 
@@ -117,7 +83,7 @@
       float layer = float(u_layer);
       float height = (layer - 2.5) * 0.34;
       // Plates translate on their own plane; the camera and orientation stay fixed.
-      float drift = u_time * 1.8;
+      float drift = u_time * 3.6;
       vec2 center = sheets[u_layer] + vec2(
         sin(drift * 0.075 + layer * 1.17) * 0.62,
         cos(drift * 0.058 + layer * 0.93) * 0.46
@@ -158,7 +124,7 @@
         color = mix(color, glass, face * 0.85);
       }
       color = mix(color, mix(color * 0.92, tint, 0.18), side * 0.24);
-      if (u_layer == 5) color = mix(backdrop(uv), color, u_strength);
+      if (u_layer == 5) color = mix(backdrop(uv), color, 0.64);
       fragColor = vec4(color, u_layer == 5 ? 1.0 : back.a + face / 6.0);
     }`;
 
@@ -176,18 +142,12 @@
   let pageHidden = false;
   let base = [0.96, 0.98, 1];
   let dark = 0;
-  let tints;
 
   const rgb = hex => hex.match(/[a-f\d]{2}/gi).map(v => parseInt(v, 16) / 255);
   function readColors() {
     const values = getComputedStyle(veil).backgroundColor.match(/[\d.]+/g);
     if (values) base = values.slice(0, 3).map(v => Number(v) / 255);
     dark = base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 < 0.4 ? 1 : 0;
-    const { colors } = palettes[palette];
-    tints = colors.flatMap(rgb);
-    veil.style.setProperty("--glass-tint", colors[0]);
-    veil.style.setProperty("--glass-tint-secondary", colors[1]);
-    veil.dataset.palette = palette;
   }
   function releaseTargets() {
     for (const { texture, framebuffer } of targets) {
@@ -238,9 +198,11 @@
       for (const shader of shaders) gl.attachShader(program, shader);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-      for (const name of ["back", "resolution", "base", "tints", "time", "dark", "strength", "layer"]) {
+      for (const name of ["back", "resolution", "base", "time", "dark", "layer"]) {
         uniforms[name] = gl.getUniformLocation(program, "u_" + name);
       }
+      gl.useProgram(program);
+      gl.uniform3fv(gl.getUniformLocation(program, "u_tints"), iris.flatMap(rgb));
       allocate();
       canvas.hidden = false;
       veil.dataset.renderer = "webgl";
@@ -257,8 +219,6 @@
     program = null;
     canvas.hidden = true;
     veil.dataset.renderer = "fallback";
-    motion.disabled = true;
-    motion.textContent = "Static background";
     if (error) console.warn("glide docs: glass background unavailable", error);
   }
   function draw() {
@@ -269,10 +229,8 @@
     gl.uniform1i(uniforms.back, 0);
     gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
     gl.uniform3fv(uniforms.base, base);
-    gl.uniform3fv(uniforms.tints, tints);
     gl.uniform1f(uniforms.time, time);
     gl.uniform1f(uniforms.dark, dark);
-    gl.uniform1f(uniforms.strength, document.body.classList.contains("docs-preview") ? 1 : 0.64);
     // The first pass paints the backdrop. Each subsequent pass frosts the layers below it.
     let source = 1;
     for (let layer = -1; layer < 6; layer++) {
@@ -286,7 +244,7 @@
   }
   function canAnimate() {
     return program && !lost && !printing && !pageHidden && !document.hidden &&
-      !document.documentElement.classList.contains("glide-print") && !reduced.matches && !veil.classList.contains("paused");
+      !document.documentElement.classList.contains("glide-print") && !reduced.matches;
   }
   function tick(now) {
     frame = 0;
@@ -306,17 +264,6 @@
     if (program && !lost && !document.hidden && !printing) draw();
     if (canAnimate()) frame = requestAnimationFrame(tick);
   }
-  select.addEventListener("change", () => {
-    palette = select.value;
-    try { localStorage.setItem("glide-docs-glass", palette); } catch {}
-    refresh();
-  });
-  preview.addEventListener("click", () => {
-    const active = document.body.classList.toggle("docs-preview");
-    preview.setAttribute("aria-pressed", String(active));
-    preview.textContent = active ? "Show slides" : "Show background";
-    refresh();
-  });
   new MutationObserver(refresh).observe(veil, { attributes: true, attributeFilter: ["class"] });
   new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   reduced.addEventListener("change", refresh);
@@ -343,7 +290,6 @@
     try { allocate(); refresh(); } catch (error) { fallback(error); }
   }).observe(veil);
   glide.ready.then(() => {
-    readColors();
     if (!gl) { fallback(); return; }
     try { initialize(); refresh(); } catch (error) { fallback(error); }
   }).catch(() => {});

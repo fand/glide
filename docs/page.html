@@ -80,15 +80,6 @@
           sec.pages.push([i, a]);
         });
 
-        const motion = el("button", { className: "motion-toggle", type: "button", textContent: "Pause background" });
-        motion.setAttribute("aria-pressed", "false");
-        motion.addEventListener("click", () => {
-          const paused = veil.classList.toggle("paused");
-          motion.setAttribute("aria-pressed", String(paused));
-          motion.textContent = paused ? "Resume background" : "Pause background";
-        });
-        nav.append(motion);
-
         // Scroll only the menu so `link` is in view, never the page.
         const reveal = (link) => {
           if (!link || link.offsetParent === null) return;
