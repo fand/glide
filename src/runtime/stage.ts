@@ -351,7 +351,7 @@ export async function attachTransitions(
 
     let cls: TransitionClass<any> | null = null;
     // `gpu: false` slides are never captured, so there is nothing to animate.
-    if (resolved && duration > 0 && !isPlain(ctx.from) && !isPlain(ctx.to)) {
+    if (resolved && duration > 0 && !ctx.cut && !isPlain(ctx.from) && !isPlain(ctx.to)) {
       try {
         cls = await resolved.def.load();
       } catch (e) {

@@ -264,6 +264,93 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Seek bar: click the counter to show it.
+   :where() keeps these rules weaker than a deck's `.counter` / `.seek-bar`
+   rules, so its css overrides them without !important. */
+:where(#overlay) button.counter {
+  /* Bigger tap area; the text stays in place. */
+  padding: 0.5rem;
+  margin: -0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  pointer-events: auto;
+}
+:where(#overlay) button.counter:hover,
+:where(#glide[data-seek-open] #overlay) button.counter {
+  color: var(--fg);
+}
+/* Colors and sizes are custom properties. */
+:where(#overlay) .seek-bar {
+  --seek-fill: var(--fg);
+  --seek-track: var(--border);
+  --seek-track-size: 2px;
+  --seek-thumb-size: 0.7rem;
+  --seek-height: 1.6rem;
+  position: absolute;
+  left: 1rem;
+  /* deck.ts sets --seek-right and --seek-center from the counter's box. */
+  right: calc(var(--seek-right, 4rem) + 0.4rem);
+  bottom: calc(var(--seek-center, 1.2rem) - var(--seek-height) / 2);
+  height: var(--seek-height);
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+:where(#glide[data-seek-open] #overlay) .seek-bar {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+:where(#overlay) .seek-bar:focus {
+  outline: none;
+}
+:where(#overlay) .seek-bar::-webkit-slider-runnable-track {
+  height: var(--seek-track-size);
+  background: linear-gradient(to right, var(--seek-fill) calc(var(--seek-progress, 0) * 100%), var(--seek-track) 0);
+}
+:where(#overlay) .seek-bar::-moz-range-track {
+  height: var(--seek-track-size);
+  background: var(--seek-track);
+}
+:where(#overlay) .seek-bar::-moz-range-progress {
+  height: var(--seek-track-size);
+  background: var(--seek-fill);
+}
+:where(#overlay) .seek-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--seek-thumb-size);
+  height: var(--seek-thumb-size);
+  margin-top: calc((var(--seek-track-size) - var(--seek-thumb-size)) / 2);
+  border-radius: 50%;
+  background: var(--seek-fill);
+}
+:where(#overlay) .seek-bar::-moz-range-thumb {
+  width: var(--seek-thumb-size);
+  height: var(--seek-thumb-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--seek-fill);
+}
+/* The bar takes the label's place while open. */
+#overlay .section-label {
+  transition: opacity 0.2s ease;
+}
+#glide[data-seek-open] #overlay .section-label {
+  opacity: 0;
+}
+
 /* Embed mode (?embed): controls at the bottom right. */
 #overlay .embed-bar {
   position: absolute;
@@ -290,7 +377,12 @@ body {
 }
 #overlay .embed-bar .counter {
   position: static;
+  display: block;
+  min-width: 0;
+  height: auto;
+  margin: 0;
   padding: 0 0.3rem;
+  font-size: inherit;
 }
 #overlay .embed-bar button,
 #overlay .embed-bar a {

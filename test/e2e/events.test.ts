@@ -168,5 +168,26 @@ async function run(cdp: Cdp, port: number): Promise<void> {
   await until("the step back", `window.__ev.filter(([n]) => n === "step").length === 2`);
   assert.deepEqual(await take(), [["step", 0, 1], ["step", 1, 0]]);
 
+  // Seek bar: the counter opens it; a drag cuts and skips hidden slides.
+  await evaluate(`document.querySelector("#overlay .counter").click()`);
+  assert.equal(await evaluate("glide.el.hasAttribute('data-seek-open')"), true);
+  assert.equal(await evaluate("document.querySelector('.seek-bar').max"), "4", "5 shown slides");
+  assert.equal(await evaluate("document.querySelector('.seek-bar').value"), "3");
+  await evaluate(`(() => {
+    const bar = document.querySelector(".seek-bar");
+    bar.value = "4";
+    bar.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await changed(3, 5);
+  assert.deepEqual(await take(), [["change", 3, 5]], "a cut: no transition event");
+  // A click outside closes the bar and does not turn the page.
+  await evaluate(`document.querySelector("#stage").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 300 }))`);
+  assert.equal(await evaluate("glide.el.hasAttribute('data-seek-open')"), false);
+  assert.equal(await evaluate("glide.current"), 5);
+  // Keys still move the thumb.
+  await key("ArrowLeft");
+  await changed(5, 3);
+  assert.equal(await evaluate("document.querySelector('.seek-bar').value"), "3");
+
   assert.deepEqual(errors, [], "no exceptions or console errors");
 }
