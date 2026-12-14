@@ -93,7 +93,9 @@
       // buried edge differ in thickness and produce a colored fringe.
       depth /= response;
       vec3 fringe = depth - vec3(dot(depth, vec3(1.0 / 3.0)));
-      return light / response + fringe * 0.80;
+      // Tame bright yellow-to-red fringes as they build up through the stack.
+      float warmth = smoothstep(0.0, 0.065, fringe.r - fringe.b);
+      return light / response + fringe * mix(0.80, 0.56, warmth);
     }
     void main() {
       vec2 uv = gl_FragCoord.xy / u_resolution;
