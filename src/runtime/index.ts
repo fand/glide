@@ -9,6 +9,7 @@ export type {
   StepContext,
   StepDetail,
   StepHandler,
+  MountContext,
   DeckScript,
   DeckEvents,
   TransitionDetail,

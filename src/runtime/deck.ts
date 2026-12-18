@@ -6,7 +6,7 @@ import themesCss from "./themes.css?inline";
 import hljsCss from "highlight.js/styles/github-dark.css?inline";
 import { attachTransitions, type Transitions } from "./stage.ts";
 import { customTransitions } from "./transitions/custom.ts";
-import { mountScripts, unmountScripts } from "./scripts.ts";
+import { addCleanup, mountScripts, unmountScripts } from "./scripts.ts";
 import { DEFAULT_PRINT_SIZE, type Frontmatter } from "./frontmatter.ts";
 import { changedSteps, formatHash, parseHash, stepCount, stepNumbers } from "./steps.ts";
 import { createReady, mediaReady, stylesheetReady, type ReadyState } from "./ready.ts";
@@ -128,6 +128,16 @@ export type StepContext = StepDetail & {
  */
 export type StepHandler = (ctx: StepContext) => void | Promise<void>;
 
+/** What `deck.mount()` passes to its function with each element. */
+export type MountContext = {
+  /** The <section> the element is in. */
+  slide: HTMLElement;
+  /** Its slide number, for `deck.slides[index]`. */
+  index: number;
+};
+
+type MountFn = (el: Element, ctx: MountContext) => void | (() => void) | Promise<void | (() => void)>;
+
 export type Deck = ParsedDeck & {
   /**
    * Resolves once the first screen is complete: the deck css, fonts, the media
@@ -173,6 +183,18 @@ export type Deck = ParsedDeck & {
   setPlainDom(fn: ((index: number) => boolean) | null): void;
   /** The layer that holds plain-DOM slides. */
   readonly domLayer: HTMLElement;
+  /**
+   * Call `fn` for each element matching `selector` in a slide (the
+   * `<section>` itself included) each time the slide mounts, and on the slide
+   * mounted now. The function `fn` returns runs when that slide unmounts.
+   * Returns a function that removes the registration and runs the cleanups of
+   * the elements mounted now. In a slide's inline script, `glide.mount` is
+   * for that mount of that slide only. Does nothing in print mode.
+   */
+  mount<E extends Element = HTMLElement>(
+    selector: string,
+    fn: (el: E, ctx: MountContext) => void | (() => void) | Promise<void | (() => void)>,
+  ): () => void;
   destroy(): void;
 };
 
@@ -465,6 +487,7 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
     setStepHandler: noop,
     setPlainDom: noop,
     domLayer: el("div"),
+    mount: () => noop,
     destroy() {
       ready.abort();
       view.destroy();
@@ -479,11 +502,15 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
 let scopeSeq = 0;
 
 /**
- * Placeholder for the per-mount registry: `glide` in a slide script is
- * `window.glide`, as it was before slide scripts got their own `glide`.
+ * The `glide` of each slide script, by scope id, for every deck on the page.
+ * At unmount the entry becomes its deck's dead scope; `deck.destroy()` drops
+ * the deck's entries.
  */
-(globalThis as { __glideScope?: (id: number) => unknown }).__glideScope ??= () =>
-  (globalThis as { glide?: unknown }).glide;
+const scopes = new Map<number, Deck>();
+/** For an id no deck knows (its deck is destroyed): `mount` does nothing. */
+const goneScope = { mount: () => () => {} };
+(globalThis as { __glideScope?: (id: number) => unknown }).__glideScope = (id) =>
+  scopes.get(id) ?? goneScope;
 
 export function run(md: string, opts: RunOpts = {}): Deck {
   const { meta, slides, stepDefaults } = parse(md);
@@ -650,6 +677,79 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   let lastChanged = -1;
   /** Bumped by each slide change, so a stale swap can tell a newer one started. */
   let goSeq = 0;
+  /** Deck-wide `mount()` registrations; `live` holds the cleanups of the mounted slide. */
+  const mounts = new Set<{ selector: string; fn: MountFn; live: Set<() => void> }>();
+  /** Scope ids this deck made, so `destroy()` can drop them. */
+  const scopeIds = new Set<number>();
+
+  /**
+   * Call `fn` on the matches in `section`, if it is still the mounted slide.
+   * Each cleanup goes to `live` and to the section's unmount list, and runs once.
+   */
+  function mountIn(section: HTMLElement, index: number, selector: string, fn: MountFn, live: Set<() => void>): void {
+    if (section !== mounted || destroyed) {
+      return;
+    }
+    const els: Element[] = section.matches(selector) ? [section] : [];
+    els.push(...section.querySelectorAll(selector));
+    const keep = (cleanup: unknown) => {
+      if (typeof cleanup !== "function") {
+        return;
+      }
+      let done = false;
+      const run = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        live.delete(run);
+        try {
+          cleanup();
+        } catch (e) {
+          console.error("glide: mount cleanup failed:", e);
+        }
+      };
+      // A promise that settles after the slide is gone: clean up now.
+      if (section !== mounted || destroyed) {
+        run();
+        return;
+      }
+      live.add(run);
+      addCleanup(section, run);
+    };
+    for (const e of els) {
+      let r: ReturnType<MountFn>;
+      try {
+        r = fn(e, { slide: section, index });
+      } catch (err) {
+        console.error("glide: mount failed:", err);
+        continue;
+      }
+      if (r instanceof Promise) {
+        r.then(keep, (err: unknown) => console.error("glide: mount failed:", err));
+      } else {
+        keep(r);
+      }
+    }
+  }
+
+  /** Run the cleanups in `live` (each removes itself). */
+  const runLive = (live: Set<() => void>) => {
+    for (const fn of [...live]) {
+      fn();
+    }
+  };
+
+  /** A `glide` for the scripts of `section`: its `mount` is for this mount only. */
+  function bindScope(section: HTMLElement, index: number): Deck {
+    const bound = Object.create(deck) as Deck;
+    bound.mount = (selector, fn) => {
+      const live = new Set<() => void>();
+      mountIn(section, index, selector, fn as MountFn, live);
+      return () => runLive(live);
+    };
+    return bound;
+  }
 
   /** The overlay follows the current slide's theme once its swap has finished. */
   function applyOverlayTheme(): void {
@@ -673,11 +773,20 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     domLayer.classList.toggle("active", inDom);
     mounted = section;
     mountedIndex = i;
-    void mountScripts(section, ++scopeSeq).then(() => {
-      if (section.isConnected) {
-        section.dispatchEvent(new CustomEvent("glide:mount", { bubbles: true }));
+    // Sync, so the slide is set up before its first capture.
+    for (const m of [...mounts]) {
+      mountIn(section, i, m.selector, m.fn, m.live);
+    }
+    // Before `mountScripts`: classic scripts run inside it.
+    const scopeId = ++scopeSeq;
+    scopes.set(scopeId, bindScope(section, i));
+    scopeIds.add(scopeId);
+    addCleanup(section, () => {
+      if (scopeIds.has(scopeId)) {
+        scopes.set(scopeId, deadScope);
       }
     });
+    void mountScripts(section, scopeId);
     fitCode(section);
     for (const img of section.querySelectorAll("img")) {
       if (!img.complete) {
@@ -1216,6 +1325,20 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       plainDom = fn;
     },
     domLayer,
+    mount(selector, fn) {
+      if (destroyed) {
+        return () => {};
+      }
+      const m = { selector, fn: fn as MountFn, live: new Set<() => void>() };
+      mounts.add(m);
+      if (mounted) {
+        mountIn(mounted, mountedIndex, selector, m.fn, m.live);
+      }
+      return () => {
+        mounts.delete(m);
+        runLive(m.live);
+      };
+    },
     destroy() {
       destroyed = true;
       events.clear();
@@ -1224,6 +1347,11 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       if (mounted) {
         unmountScripts(mounted);
       }
+      mounts.clear();
+      for (const id of scopeIds) {
+        scopes.delete(id);
+      }
+      scopeIds.clear();
       transitions?.destroy();
       window.removeEventListener("keydown", onPrintKey, { capture: true });
       window.removeEventListener("beforeprint", onBeforePrint);
@@ -1239,6 +1367,10 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       cssLink?.remove();
     },
   };
+
+  /** The `glide` of a slide script whose slide is gone: `mount` does nothing. */
+  const deadScope = Object.create(deck) as Deck;
+  deadScope.mount = () => () => {};
 
   // After `deck`: the first slide's inline scripts run inside `go()`.
   const startAt = useHash ? parseHash(location.hash) : null;
