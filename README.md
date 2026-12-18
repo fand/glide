@@ -93,7 +93,7 @@ deck.next();
 deck.on("change", ({ to }) => console.log("slide", to));
 ```
 
-The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `on(name, fn)` ([events](#events)), `ready` and `destroy()`.
+The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `on(name, fn)` ([events](#events)), `mount(selector, fn)` ([set-up and clean-up](#set-up-and-clean-up)), `ready` and `destroy()`.
 
 ### Ready
 
@@ -324,19 +324,27 @@ glide runs a slide's `<script>` tags each time the slide mounts (the slide's DOM
 - External scripts (`<script src>`) load once per page and are skipped on later mounts. Put per-mount code inline.
 - A classic script waits for the external scripts above it, so `<script src="p5.js">` then an inline script works. Module scripts (`type="module"`) run when they are ready.
 
-Find your slide and clean up when it leaves:
+Set up an element and clean up when the slide leaves with `glide.mount(selector, fn)`:
 
 ```html
 <canvas id="c"></canvas>
 <script>
-  const slide = Glide.currentSlide();          // the <section> being mounted
-  const ctx = slide.querySelector("#c").getContext("2d");
-  let raf = requestAnimationFrame(function loop() { /* draw */ raf = requestAnimationFrame(loop); });
-  Glide.onUnmount(() => cancelAnimationFrame(raf));   // stop loops, p5.remove(), loseContext(), ...
+  glide.mount("#c", (canvas, { slide, index }) => {
+    const ctx = canvas.getContext("2d");
+    let raf = requestAnimationFrame(function loop() { /* draw */ raf = requestAnimationFrame(loop); });
+    return () => cancelAnimationFrame(raf);   // stop loops, p5.remove(), loseContext(), ...
+  });
 </script>
 ```
 
-`Glide.currentSlide()` and `Glide.onUnmount()` work in classic and module scripts. With the npm package, import `currentSlide` and `onUnmount` instead. The section also fires `glide:mount` (after its scripts start) and `glide:unmount` (before it is removed). With a transition, the old slide is unmounted after its last frame has been captured.
+- Inline scripts (classic and module) get a `glide` for this mount of this slide. It is the deck (`glide.next()`, `glide.current`, `glide.on()`, ...) with its own `mount`.
+- `fn(el, { slide, index })` runs once for each match in this slide, in document order. `slide` is the `<section>`, `index` its slide number. `.slide` matches the section itself.
+- The function `fn` returns runs when the slide unmounts, before its DOM is removed. With a transition, the old slide unmounts after its last frame has been captured.
+- One search per mount: elements a script adds later are not matched.
+- A script that runs after its slide is gone (a slow module, or code after `await`) gets a `mount` that does nothing.
+- Write `glide.mount`, not `window.glide.mount`. `window.glide.mount` is deck-wide: it adds a registration for every slide on every mount.
+- Do not declare your own top-level `glide` in a slide script. It clashes with the one glide adds (SyntaxError).
+- `<script src>` runs once per page, so a `mount` there is deck-wide, like in a [deck script](#set-up-and-clean-up).
 
 ### Deck scripts
 
@@ -355,6 +363,36 @@ script:
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies them like `css:`. It does not follow `import`, so the files a script imports are not copied. See [Files a script imports](docs/template.md#files-a-script-imports).
 
+#### Set-up and clean-up
+
+`deck.mount(selector, fn)` sets up the elements matching `selector` each time a slide mounts, and cleans them up when it unmounts:
+
+```js
+// logo.mjs
+export default function (deck) {
+  return deck.mount("img.logo", (img) => {
+    const spin = img.animate([{ rotate: "0turn" }, { rotate: "1turn" }], { duration: 4000, iterations: Infinity });
+    return () => spin.cancel();
+  });
+}
+```
+
+- It also applies to the slide on screen when it is made, so the first slide needs no call by hand.
+- `fn(el, { slide, index })` runs once for each match in the mounted slide, never in glide's copies used for transitions. `.slide` matches the section itself, for work on the whole slide.
+- The function `fn` returns runs when the slide unmounts. If `fn` returns a promise (an `async` function), its value is the cleanup; if the slide is gone by then, the cleanup runs at once.
+- `fn` runs right after the slide is in the DOM, before its slide scripts start, so it does not find elements a slide script creates.
+- An `fn` or cleanup that throws is logged and does not stop the others.
+- `mount` returns a function that removes the registration and runs the cleanups of the elements mounted now. Returning it from the deck script runs it on `deck.destroy()`.
+- Not called in print views (`?print`, `glide pdf`, `⌘P`). A deck script that draws into the print view does it by hand.
+
+A registration lives as long as the script that made it:
+
+| Called from | Runs | Applies to | Ends |
+|---|---|---|---|
+| Deck script (`script:`), template script, library code | once | every slide | `deck.destroy()`, or the returned function |
+| Inline `<script>` in a slide | on every mount | that mount of that slide | when the slide unmounts |
+| `<script src>` in a slide | once per page | every slide (same as a deck script) | `deck.destroy()` |
+
 #### Events
 
 `deck.on(name, fn)` calls `fn(detail)` on a deck event and returns a function that removes the listener. `deck.destroy()` removes them all. A listener that throws is logged and does not stop the others.
@@ -365,8 +403,8 @@ script:
 | `change` | The new slide is the only one shown: when the transition ends, or right away on a cut. | `{ from, to, direction, step }` |
 | `step` | A step shows or hides. | `{ slide, from, to, direction }` |
 
-- With a transition: the new slide mounts (`glide:mount`), then `transition`, then `change` when the animation ends. On a cut (`none`, `duration: 0`, `gpu: false`, `--no-gpu`, reduced motion, a shader that fails to load): `change` only.
-- `change` fires at the end of the transition, not on the key press. To move with the transition, use `transition`. To reach the new slide's DOM early, use `glide:mount`.
+- With a transition: the new slide mounts (deck-wide `mount` functions run, then its scripts start), then `transition`, then `change` when the animation ends. On a cut (`none`, `duration: 0`, `gpu: false`, `--no-gpu`, reduced motion, a shader that fails to load): `change` only.
+- `change` fires at the end of the transition, not on the key press. To move with the transition, use `transition`. To set up the new slide's DOM early, use [`deck.mount`](#set-up-and-clean-up).
 - Fast keys: a new `transition` or a `change` ends the last transition. A → B → C fast gives `transition` (B), `transition` (C), then one `change` (C) with `from` = A.
 - Every burst of key presses ends in one `change`. A → B → A fast gives a `change` with `from === to`.
 - A shader that fails to compile gives `transition`, then `change` at once.
@@ -374,7 +412,7 @@ script:
 - The first slide fires nothing: use [`deck.ready`](#ready). Nothing fires in print mode.
 - `duration` is in seconds. `ease` is `"smoothstep"`, `"linear"` or a function from 0..1 progress to `t`. `reverse` is true when the transition plays backwards. `name` is the transition's name after aliases and `transitionDefs`, e.g. `swipe`.
 
-`deck.currentSlide` is the `<section>` on screen. Inside `transition` and `change` it is the new slide. `Glide.currentSlide()` is the slide whose scripts are running, for use in slide scripts.
+`deck.currentSlide` is the `<section>` on screen. Inside `transition` and `change` it is the new slide.
 
 This script moves a shared background (`#bg`, outside the slides) in step with the transitions:
 

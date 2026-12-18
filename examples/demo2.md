@@ -71,22 +71,23 @@ The content works everywhere; the notes say how it looks during a transition.
 
 <script src="https://cdn.jsdelivr.net/npm/p5@2.3.4/lib/p5.min.js"></script>
 <script>
-  const host = Glide.currentSlide().querySelector("#p5-host");
-  window.__frames = window.__frames || {};
-  const inst = new p5((p) => {
-    p.setup = () => p.createCanvas(640, 360);
-    p.draw = () => {
-      window.__frames.p5 = (window.__frames.p5 || 0) + 1;
-      p.background(30, 30, 46);
-      p.noStroke();
-      for (let i = 0; i < 16; i++) {
-        const a = p.frameCount * 0.02 + (i * p.TWO_PI) / 16;
-        p.fill(203, 166, 247, 200);
-        p.circle(320 + Math.cos(a) * 140, 180 + Math.sin(a * 2) * 100, 24);
-      }
-    };
-  }, host);
-  Glide.onUnmount(() => inst.remove());
+  glide.mount("#p5-host", (host) => {
+    window.__frames = window.__frames || {};
+    const inst = new p5((p) => {
+      p.setup = () => p.createCanvas(640, 360);
+      p.draw = () => {
+        window.__frames.p5 = (window.__frames.p5 || 0) + 1;
+        p.background(30, 30, 46);
+        p.noStroke();
+        for (let i = 0; i < 16; i++) {
+          const a = p.frameCount * 0.02 + (i * p.TWO_PI) / 16;
+          p.fill(203, 166, 247, 200);
+          p.circle(320 + Math.cos(a) * 140, 180 + Math.sin(a * 2) * 100, 24);
+        }
+      };
+    }, host);
+    return () => inst.remove();
+  });
 </script>
 
 <p class="result">Chrome 157+ ✅ · other browsers ⚠️ blank mid-transition · --no-gpu ✅ · loop stops on unmount</p>
@@ -100,45 +101,46 @@ The content works everywhere; the notes say how it looks during a transition.
 <div class="center" style="width: 640px"><canvas id="gl" width="640" height="360" style="width: 100%"></canvas></div>
 
 <script>
-  window.__frames = window.__frames || {};
-  const cv = Glide.currentSlide().querySelector("#gl");
-  const gl = cv.getContext("webgl2");
-  const sh = (type, src) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return s;
-  };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
-    void main() {
-      vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-      gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-    }`));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
-    precision highp float;
-    uniform float time;
-    uniform vec2 res;
-    out vec4 color;
-    void main() {
-      vec2 uv = gl_FragCoord.xy / res;
-      color = vec4(0.5 + 0.5 * cos(time + uv.xyx * 6.0 + vec3(0, 2, 4)), 1.0);
-    }`));
-  gl.linkProgram(prog);
-  gl.useProgram(prog);
-  const uTime = gl.getUniformLocation(prog, "time");
-  gl.uniform2f(gl.getUniformLocation(prog, "res"), cv.width, cv.height);
-  let raf = 0;
-  const loop = (t) => {
-    window.__frames.gl = (window.__frames.gl || 0) + 1;
-    gl.uniform1f(uTime, t / 1000);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  glide.mount("#gl", (cv) => {
+    window.__frames = window.__frames || {};
+    const gl = cv.getContext("webgl2");
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+      void main() {
+        vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+        gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+      }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float;
+      uniform float time;
+      uniform vec2 res;
+      out vec4 color;
+      void main() {
+        vec2 uv = gl_FragCoord.xy / res;
+        color = vec4(0.5 + 0.5 * cos(time + uv.xyx * 6.0 + vec3(0, 2, 4)), 1.0);
+      }`));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    const uTime = gl.getUniformLocation(prog, "time");
+    gl.uniform2f(gl.getUniformLocation(prog, "res"), cv.width, cv.height);
+    let raf = 0;
+    const loop = (t) => {
+      window.__frames.gl = (window.__frames.gl || 0) + 1;
+      gl.uniform1f(uTime, t / 1000);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
-  };
-  raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() => {
-    cancelAnimationFrame(raf);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return () => {
+      cancelAnimationFrame(raf);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    };
   });
 </script>
 
@@ -153,28 +155,29 @@ The content works everywhere; the notes say how it looks during a transition.
 <div class="center" style="width: 640px"><canvas id="trail" width="640" height="360" style="width: 100%; background: #11111b; border-radius: 8px"></canvas></div>
 
 <script>
-  window.__frames = window.__frames || {};
-  const c = Glide.currentSlide().querySelector("#trail");
-  const g = c.getContext("2d");
-  let x = -100, y = -100, raf = 0;
-  c.addEventListener("pointermove", (e) => {
-    const r = c.getBoundingClientRect();
-    x = ((e.clientX - r.left) / r.width) * c.width;
-    y = ((e.clientY - r.top) / r.height) * c.height;
-  });
-  c.addEventListener("click", () => { c.dataset.clicks = String(Number(c.dataset.clicks || 0) + 1); });
-  const loop = () => {
-    window.__frames.trail = (window.__frames.trail || 0) + 1;
-    g.fillStyle = "rgba(17, 17, 27, 0.15)";
-    g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = "#f9e2af";
-    g.beginPath();
-    g.arc(x, y, 18, 0, Math.PI * 2);
-    g.fill();
+  glide.mount("#trail", (c) => {
+    window.__frames = window.__frames || {};
+    const g = c.getContext("2d");
+    let x = -100, y = -100, raf = 0;
+    c.addEventListener("pointermove", (e) => {
+      const r = c.getBoundingClientRect();
+      x = ((e.clientX - r.left) / r.width) * c.width;
+      y = ((e.clientY - r.top) / r.height) * c.height;
+    });
+    c.addEventListener("click", () => { c.dataset.clicks = String(Number(c.dataset.clicks || 0) + 1); });
+    const loop = () => {
+      window.__frames.trail = (window.__frames.trail || 0) + 1;
+      g.fillStyle = "rgba(17, 17, 27, 0.15)";
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#f9e2af";
+      g.beginPath();
+      g.arc(x, y, 18, 0, Math.PI * 2);
+      g.fill();
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
-  };
-  raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() => cancelAnimationFrame(raf));
+    return () => cancelAnimationFrame(raf);
+  });
 </script>
 
 <p class="result">Chrome 157+ ✅ · other browsers ⚠️ blank mid-transition · --no-gpu ✅ · follows the pointer; clicks on the canvas do not turn the page</p>
@@ -198,17 +201,18 @@ The content works everywhere; the notes say how it looks during a transition.
 </div>
 
 <script>
-  const s = Glide.currentSlide();
-  const name = s.querySelector("#name");
-  name.addEventListener("input", () => { s.querySelector("#hello").textContent = `Hello, ${name.value}!`; });
-  const size = s.querySelector("#size");
-  size.addEventListener("input", () => {
-    const box = s.querySelector("#box");
-    box.style.width = box.style.height = `${size.value}px`;
+  glide.mount(".slide", (s) => {
+    const name = s.querySelector("#name");
+    name.addEventListener("input", () => { s.querySelector("#hello").textContent = `Hello, ${name.value}!`; });
+    const size = s.querySelector("#size");
+    size.addEventListener("input", () => {
+      const box = s.querySelector("#box");
+      box.style.width = box.style.height = `${size.value}px`;
+    });
+    let n = 0;
+    const btn = s.querySelector("#count");
+    btn.addEventListener("click", () => { btn.textContent = `clicked ${++n} times`; });
   });
-  let n = 0;
-  const btn = s.querySelector("#count");
-  btn.addEventListener("click", () => { btn.textContent = `clicked ${++n} times`; });
 </script>
 
 <p class="result">Chrome 157+ ✅ · other browsers ⚠️ blank mid-transition · --no-gpu ✅ · typing, slider and button work; keys stay in the control</p>
@@ -267,9 +271,10 @@ The content works everywhere; the notes say how it looks during a transition.
 </div>
 
 <script>
-  const s = Glide.currentSlide();
-  const a = s.querySelector("#beep");
-  s.querySelector("#play").addEventListener("click", () => { a.currentTime = 0; a.play(); });
+  glide.mount(".slide", (s) => {
+    const a = s.querySelector("#beep");
+    s.querySelector("#play").addEventListener("click", () => { a.currentTime = 0; a.play(); });
+  });
 </script>
 
 <p class="result">Chrome 157+ ✅ · other browsers ⚠️ blank mid-transition · --no-gpu ✅ · controls show; play from script works</p>
@@ -351,26 +356,27 @@ A [link to glide](https://github.com/fand/glide) opens in a new tab; <a href="ht
 
 <script type="module">
   import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js";
-  window.__frames = window.__frames || {};
-  const host = Glide.currentSlide().querySelector("#three-host");
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(640, 360);
-  host.appendChild(renderer.domElement);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 640 / 360, 0.1, 10);
-  camera.position.z = 3;
-  const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshNormalMaterial());
-  scene.add(cube);
-  renderer.setAnimationLoop(() => {
-    window.__frames.three = (window.__frames.three || 0) + 1;
-    cube.rotation.x += 0.01;
-    cube.rotation.y += 0.02;
-    renderer.render(scene, camera);
-  });
-  Glide.onUnmount(() => {
-    renderer.setAnimationLoop(null);
-    renderer.dispose();
-    renderer.forceContextLoss();
+  glide.mount("#three-host", (host) => {
+    window.__frames = window.__frames || {};
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(640, 360);
+    host.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, 640 / 360, 0.1, 10);
+    camera.position.z = 3;
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshNormalMaterial());
+    scene.add(cube);
+    renderer.setAnimationLoop(() => {
+      window.__frames.three = (window.__frames.three || 0) + 1;
+      cube.rotation.x += 0.01;
+      cube.rotation.y += 0.02;
+      renderer.render(scene, camera);
+    });
+    return () => {
+      renderer.setAnimationLoop(null);
+      renderer.dispose();
+      renderer.forceContextLoss();
+    };
   });
 </script>
 
