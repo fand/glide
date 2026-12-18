@@ -5,106 +5,18 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import net from "node:net";
-import { spawn } from "node:child_process";
-import { findChrome, launchChrome, type Cdp } from "../../src/cli/pdf.ts";
+import type { Cdp } from "../../src/cli/pdf.ts";
+import { openPage, skip, sleep, withDeck } from "./helpers.ts";
 
-const chrome = findChrome();
-const cli = fileURLToPath(new URL("../../dist/cli.js", import.meta.url));
 const md = fileURLToPath(new URL("./deck.md", import.meta.url));
-const skip = !chrome ? "Chrome not found" : !fs.existsSync(cli) ? "run pnpm build first" : false;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const KEYS = { ArrowRight: 39, ArrowLeft: 37 };
 
 type Ev = [name: string, from: number, to: number];
 
-/** A port that is free right now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.once("error", reject);
-    s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as net.AddressInfo;
-      s.close(() => resolve(port));
-    });
-  });
-}
-
-/** Serve the deck with the built CLI. Resolves once it answers. */
-async function serve(): Promise<{ port: number; close(): Promise<void> }> {
-  const port = await freePort();
-  const child = spawn(process.execPath, [cli, "--no-open", "-p", String(port), md], { stdio: "ignore" });
-  const close = async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise((r) => child.once("exit", r));
-      child.kill();
-      await exited;
-    }
-  };
-  for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) {
-      break;
-    }
-    if (await fetch(`http://127.0.0.1:${port}/`).then((r) => r.ok, () => false)) {
-      return { port, close };
-    }
-    await sleep(100);
-  }
-  await close();
-  throw new Error("the glide server did not start");
-}
-
-test("deck events in a real browser", { skip, timeout: 90_000 }, async () => {
-  const server = await serve();
-  // Software WebGL where there is no GPU (CI).
-  const browser = launchChrome(chrome as string, ["--window-size=1280,720", "--enable-unsafe-swiftshader"]);
-  try {
-    await Promise.race([run(browser.cdp, server.port), browser.died]);
-  } finally {
-    await browser.close();
-    await server.close();
-  }
-});
+test("deck events in a real browser", { skip, timeout: 90_000 }, () => withDeck(md, run));
 
 async function run(cdp: Cdp, port: number): Promise<void> {
-  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
-  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
-  const errors: string[] = [];
-  cdp.on("Runtime.exceptionThrown", (p) => {
-    errors.push(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text ?? "exception");
-  });
-  cdp.on("Runtime.consoleAPICalled", (p) => {
-    if (p.type === "error") {
-      errors.push(p.args.map((a: any) => a.value ?? a.description).join(" "));
-    }
-  });
-  await cdp.send("Runtime.enable", {}, sessionId);
-
-  const evaluate = async <T>(expression: string): Promise<T> => {
-    const r = await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId);
-    if (r.exceptionDetails) {
-      throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    }
-    return r.result.value as T;
-  };
-  const until = async (what: string, expression: string, timeout = 15_000): Promise<void> => {
-    const start = Date.now();
-    while (!(await evaluate<boolean>(expression).catch(() => false))) {
-      if (Date.now() - start > timeout) {
-        const state = await evaluate<string>("JSON.stringify({ ev: window.__ev, cur: window.glide?.current })").catch(() => "?");
-        throw new Error(`timed out waiting for ${what}: ${state}\n${errors.join("\n")}`);
-      }
-      await sleep(50);
-    }
-  };
-  const key = async (k: keyof typeof KEYS): Promise<void> => {
-    const base = { key: k, code: k, windowsVirtualKeyCode: KEYS[k] };
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...base }, sessionId);
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...base }, sessionId);
-  };
+  const { errors, evaluate, until, key } = await openPage(cdp, `http://127.0.0.1:${port}/`);
   /** The events since the last call. */
   const take = () => evaluate<Ev[]>("window.__ev.splice(0)");
   const changed = (from: number, to: number) =>
@@ -113,7 +25,6 @@ async function run(cdp: Cdp, port: number): Promise<void> {
       `window.__ev.some(([n, f, t]) => n === "change" && f === ${from} && t === ${to})`,
     );
 
-  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/` }, sessionId);
   await until("the deck to be ready", "document.documentElement.dataset.glideReady === '1'", 30_000);
   await evaluate(`(() => {
     window.__ev = [];

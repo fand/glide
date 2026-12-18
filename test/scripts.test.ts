@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { wrapClassic } from "../src/runtime/scripts.ts";
+import { scopeLine, wrapClassic, wrapModule } from "../src/runtime/scripts.ts";
 import { rewriteMedia } from "../src/cli/build.ts";
 
 test("wrapped classic scripts can run again", () => {
@@ -11,10 +11,36 @@ test("wrapped classic scripts can run again", () => {
     vm.runInContext(code, ctx);
     vm.runInContext(code, ctx);
   }, /already been declared/);
-  const ctx2 = vm.createContext({});
-  vm.runInContext(wrapClassic(code), ctx2);
-  vm.runInContext(wrapClassic(code), ctx2);
+  const ctx2 = vm.createContext({ __glideScope: () => ({}) });
+  vm.runInContext(wrapClassic(code, 1), ctx2);
+  vm.runInContext(wrapClassic(code, 2), ctx2);
   assert.equal(vm.runInContext("out", ctx2), 3);
+});
+
+test("scopeLine binds glide to the scope id", () => {
+  assert.equal(scopeLine(12), "const glide = __glideScope(12);");
+});
+
+test("wrapped classic scripts get their own glide, one line down", () => {
+  const code = "const a = 1;\nglobalThis.seen = [glide.id, a];";
+  const out = wrapClassic(code, 5);
+  const lines = out.split("\n");
+  assert.equal(lines[0], `{${scopeLine(5)}`);
+  assert.equal(lines.slice(1, -1).join("\n"), code, "user code intact, shifted by one line");
+  assert.equal(lines.at(-1), "}");
+  const ctx = vm.createContext({ __glideScope: (id: number) => ({ id }), glide: "window glide" });
+  vm.runInContext(out, ctx);
+  assert.deepEqual(vm.runInContext("seen", ctx), [5, 1]);
+  assert.equal(vm.runInContext("glide", ctx), "window glide", "the outer glide is untouched");
+});
+
+test("module scripts get the scope line first, imports after it", () => {
+  const code = 'import { x } from "./x.js";\nglide.mount("#c", () => x());';
+  const out = wrapModule(code, 9);
+  const lines = out.split("\n");
+  assert.equal(lines[0], scopeLine(9));
+  assert.equal(lines.slice(1).join("\n"), code, "user code intact, shifted by one line");
+  assert.match(lines[1], /^import /);
 });
 
 test("build rewrites script, iframe, audio, source, track, link, embed, object", () => {
