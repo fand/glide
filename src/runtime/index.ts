@@ -31,4 +31,3 @@ export type {
 } from "./frontmatter.ts";
 export { registerTransition } from "./transitions/index.ts";
 export type { TransitionDef, TransitionParams } from "./transitions/index.ts";
-export { onUnmount, currentSlide } from "./scripts.ts";

@@ -6,41 +6,42 @@
  * document order:
  * - Inline scripts run on every mount. Classic ones are wrapped in a block so
  *   top-level `let` / `const` do not clash with the previous mount.
+ * - Inline scripts get a `glide` bound to this mount (`__glideScope(id)`).
  * - External scripts (`src`) load once per page; later mounts skip them.
  * - A classic script waits for the external scripts before it.
  *
- * Slide code cleans up with `Glide.onUnmount(fn)` (also `glide:unmount` on the
- * section). `Glide.currentSlide()` returns the mounted section.
+ * The deck adds cleanups per section with `addCleanup`; `unmountScripts` runs them.
  */
 
 type Cleanup = () => void;
 
 const cleanups = new WeakMap<HTMLElement, Cleanup[]>();
-let current: HTMLElement | null = null;
 const loaded = new Set<string>();
 
-/** The section mounted most recently (the one whose scripts are running). */
-export function currentSlide(): HTMLElement | null {
-  return current;
+/** Run `fn` when `section` unmounts. */
+export function addCleanup(section: HTMLElement, fn: Cleanup): void {
+  const list = cleanups.get(section) ?? [];
+  list.push(fn);
+  cleanups.set(section, list);
+}
+
+/** The line that gives a slide script its bound `glide`. */
+export function scopeLine(scopeId: number): string {
+  return `const glide = __glideScope(${scopeId});`;
 }
 
 /**
- * Run `fn` when the current slide unmounts. If no slide is mounted (or the
- * calling slide is already gone), nothing is registered and `fn` runs now.
+ * Wrap an inline classic script so a second run does not redeclare its
+ * top-level bindings. The scope line shares the `{` line, so the script's
+ * lines shift by one, as before.
  */
-export function onUnmount(fn: Cleanup, slide: HTMLElement | null = current): void {
-  if (!slide || !slide.isConnected) {
-    fn();
-    return;
-  }
-  const list = cleanups.get(slide) ?? [];
-  list.push(fn);
-  cleanups.set(slide, list);
+export function wrapClassic(code: string, scopeId: number): string {
+  return `{${scopeLine(scopeId)}\n${code}\n}`;
 }
 
-/** Wrap an inline classic script so a second run does not redeclare its top-level bindings. */
-export function wrapClassic(code: string): string {
-  return `{\n${code}\n}`;
+/** Prefix an inline module script with its scope line. Imports are hoisted, so they may follow it. */
+export function wrapModule(code: string, scopeId: number): string {
+  return `${scopeLine(scopeId)}\n${code}`;
 }
 
 function isModule(s: HTMLScriptElement): boolean {
@@ -70,9 +71,11 @@ function waitLoad(s: HTMLScriptElement): Promise<void> {
   });
 }
 
-/** Mark `section` as mounted and run its scripts. Resolves when they have all started. */
-export async function mountScripts(section: HTMLElement): Promise<void> {
-  current = section;
+/**
+ * Run the scripts of the mounted `section`. Inline ones get the `glide` of
+ * `scopeId`. Resolves when they have all started.
+ */
+export async function mountScripts(section: HTMLElement, scopeId: number): Promise<void> {
   for (const old of [...section.querySelectorAll("script")]) {
     if (!section.isConnected) {
       return;
@@ -96,14 +99,14 @@ export async function mountScripts(section: HTMLElement): Promise<void> {
       continue;
     }
     const s = copy(old);
-    s.textContent = isModule(old) ? old.textContent : wrapClassic(old.textContent ?? "");
+    const code = old.textContent ?? "";
+    s.textContent = isModule(old) ? wrapModule(code, scopeId) : wrapClassic(code, scopeId);
     old.replaceWith(s);
   }
 }
 
-/** Run the cleanups registered for `section` and fire `glide:unmount` on it. */
+/** Run the cleanups added for `section`, in the order added. */
 export function unmountScripts(section: HTMLElement): void {
-  section.dispatchEvent(new CustomEvent("glide:unmount"));
   const list = cleanups.get(section) ?? [];
   cleanups.delete(section);
   for (const fn of list) {
@@ -112,8 +115,5 @@ export function unmountScripts(section: HTMLElement): void {
     } catch (e) {
       console.error("glide: unmount cleanup failed:", e);
     }
-  }
-  if (current === section) {
-    current = null;
   }
 }

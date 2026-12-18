@@ -475,6 +475,16 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
   return { deck, viewReady: view.ready };
 }
 
+/** Ids for `mountScripts`, unique across every deck on the page. */
+let scopeSeq = 0;
+
+/**
+ * Placeholder for the per-mount registry: `glide` in a slide script is
+ * `window.glide`, as it was before slide scripts got their own `glide`.
+ */
+(globalThis as { __glideScope?: (id: number) => unknown }).__glideScope ??= () =>
+  (globalThis as { glide?: unknown }).glide;
+
 export function run(md: string, opts: RunOpts = {}): Deck {
   const { meta, slides, stepDefaults } = parse(md);
   const root = opts.root ?? document.body;
@@ -663,7 +673,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     domLayer.classList.toggle("active", inDom);
     mounted = section;
     mountedIndex = i;
-    void mountScripts(section).then(() => {
+    void mountScripts(section, ++scopeSeq).then(() => {
       if (section.isConnected) {
         section.dispatchEvent(new CustomEvent("glide:mount", { bubbles: true }));
       }
@@ -1164,13 +1174,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     window.addEventListener("hashchange", onHashChange);
   }
 
-  const startAt = useHash ? parseHash(location.hash) : null;
-  go(startAt?.slide ?? firstShown(), startAt?.step ?? 0);
-  // Only the slide on screen: the others are not in the DOM yet.
-  const firstMedia = mounted ? mediaReady(mounted) : null;
-
   let transitions: Transitions | null = null;
   let destroyed = false;
+  let stopLazyStart = () => {};
 
   const deck: Deck = {
     ready: ready.promise,
@@ -1234,6 +1240,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     },
   };
 
+  // After `deck`: the first slide's inline scripts run inside `go()`.
+  const startAt = useHash ? parseHash(location.hash) : null;
+  go(startAt?.slide ?? firstShown(), startAt?.step ?? 0);
+  // Only the slide on screen: the others are not in the DOM yet.
+  const firstMedia = mounted ? mediaReady(mounted) : null;
+
   // On file:// every image is cross-origin, so HTML-in-Canvas captures drop them.
   const fileUrl = location.protocol === "file:";
   if (fileUrl && opts.transitions !== false) {
@@ -1241,7 +1253,6 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   }
   // Embed: a page may hold many decks, and browsers cap WebGL contexts (~16),
   // so start the GPU stage only on the first hover or input.
-  let stopLazyStart = () => {};
   let gpuReady: Promise<unknown> | undefined;
   const startTransitions = (): Promise<unknown> | undefined => {
     stopLazyStart();
