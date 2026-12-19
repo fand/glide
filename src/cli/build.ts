@@ -3,6 +3,7 @@ import path from "node:path";
 import { readTemplate, renderPage, templatePath } from "./page.ts";
 import { parseFrontmatter } from "../runtime/frontmatter.ts";
 import { runtimePath } from "./paths.ts";
+import { collectImports, findImports, type ImportEntry } from "./imports.ts";
 
 export type BuildOpts = {
   file: string;
@@ -55,6 +56,31 @@ const MD_IMAGE = /(!\[[^\]]*\]\(\s*)(?:<([^>\n]+)>|([^)\s]+))((?:\s+(?:"[^"]*"|'
 // alone: it links to a page rather than loading a file.
 const HTML_TAG = /<(?:img|video|audio|source|track|script|iframe|embed|object|link)\b[^>]*>/gi;
 const HTML_ATTR = /(\s(?:src|poster|href|data)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+
+const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+const SRC_ATTR = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+const MODULE_TYPE = /\stype\s*=\s*(?:"module"|'module'|module(?=\s|$))/i;
+
+/** Local `<script src>` URLs and inline module code in HTML, outside comments. */
+export function findScripts(html: string): { srcs: string[]; inline: string[] } {
+  const srcs: string[] = [];
+  const inline: string[] = [];
+  const parts = html.split(/(<!--[\s\S]*?(?:-->|$))/);
+  for (let i = 0; i < parts.length; i += 2) {
+    for (const m of parts[i].matchAll(SCRIPT_TAG)) {
+      const src = m[1].match(SRC_ATTR);
+      if (src) {
+        const url = src[1] ?? src[2] ?? src[3];
+        if (isLocal(url)) {
+          srcs.push(url);
+        }
+      } else if (MODULE_TYPE.test(m[1])) {
+        inline.push(m[2]);
+      }
+    }
+  }
+  return { srcs, inline };
+}
 
 function rewriteTag(tag: string, swap: (url: string) => string): string {
   return tag.replace(HTML_ATTR, (_, pre: string, dq?: string, sq?: string, bare?: string) => {
@@ -115,12 +141,35 @@ function toFsPath(baseDir: string, url: string): string {
   return decoded.startsWith("/") ? path.join(baseDir, decoded) : path.resolve(baseDir, decoded);
 }
 
+function isInside(baseDir: string, src: string): boolean {
+  const rel = path.relative(baseDir, src);
+  return !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/** Warn when a file copied to assets/ has relative imports: they will not resolve from there. */
+async function warnAssetImports(file: string, hint: string): Promise<void> {
+  let specs: string[];
+  try {
+    const found = await findImports(await fs.promises.readFile(file, "utf8"));
+    specs = found.map((f) => f.spec).filter((s) => s.startsWith("."));
+  } catch {
+    return;
+  }
+  if (specs.length > 0) {
+    const list = specs.map((s) => `'${s}'`).join(", ");
+    console.warn(
+      `warning: '${path.relative(process.cwd(), file)}' is copied to assets/, so its relative imports (${list}) will not resolve; ${hint}`,
+    );
+  }
+}
+
 export async function build(opts: BuildOpts): Promise<void> {
   const mdPath = path.resolve(opts.file);
   const baseDir = path.dirname(mdPath);
   const outDir = path.resolve(opts.outDir);
   const assetsDir = path.join(outDir, "assets");
   let md = await fs.promises.readFile(mdPath, "utf8");
+  const srcMd = md;
 
   await fs.promises.mkdir(outDir, { recursive: true });
 
@@ -169,19 +218,22 @@ export async function build(opts: BuildOpts): Promise<void> {
   // md's folder, so url() in css and relative imports still work. Otherwise
   // copy to assets/. Returns the new URL.
   const keptFiles = new Map<string, string>();
+  async function copySamePath(src: string): Promise<void> {
+    const dest = path.join(outDir, path.relative(baseDir, src));
+    await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+    await fs.promises.copyFile(src, dest);
+  }
   async function copyKeepingPath(value: string): Promise<string> {
     const src = toFsPath(baseDir, value);
     const done = keptFiles.get(src);
     if (done !== undefined) {
       return done;
     }
-    const rel = path.relative(baseDir, src);
     let next = value;
     if (!fs.existsSync(src) || !fs.statSync(src).isFile()) {
       console.warn(`warning: missing file '${path.relative(process.cwd(), src)}'`);
-    } else if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
-      await fs.promises.mkdir(path.dirname(path.join(outDir, rel)), { recursive: true });
-      await fs.promises.copyFile(src, path.join(outDir, rel));
+    } else if (isInside(baseDir, src)) {
+      await copySamePath(src);
     } else {
       const name = assetName(src);
       await fs.promises.mkdir(assetsDir, { recursive: true });
@@ -201,18 +253,77 @@ export async function build(opts: BuildOpts): Promise<void> {
     }
   }
 
+  // Scripts to follow imports from. Those that went to assets/ only get a
+  // warning: their relative imports will not resolve from there.
+  const entries: ImportEntry[] = [];
+  const inAssets: { file: string; hint: string }[] = [];
+  const moveHint = "move it into the md's folder";
+  const slideHint = "list it under `script:` in the frontmatter instead, from inside the md's folder";
+  for (const value of new Set(meta.scripts.filter(isLocal))) {
+    const src = toFsPath(baseDir, value);
+    if (isInside(baseDir, src)) {
+      entries.push({ file: src });
+    } else {
+      inAssets.push({ file: src, hint: moveHint });
+    }
+  }
+  for (const { text, code } of splitFences(srcMd)) {
+    if (code) {
+      continue;
+    }
+    const { srcs, inline } = findScripts(text);
+    for (const js of inline) {
+      entries.push({ code: js, dir: baseDir, from: mdPath });
+    }
+    for (const url of srcs) {
+      const src = toFsPath(baseDir, url);
+      if (copied.has(src)) {
+        inAssets.push({ file: src, hint: slideHint });
+      }
+    }
+  }
+
   // Files the template loads. Its URLs resolve against the page, i.e. the md's folder.
   const tplFile = templatePath(mdPath, meta.template);
   let template: string | undefined;
   if (tplFile) {
     const urls: string[] = [];
     const raw = await readTemplate(tplFile);
+    const { srcs, inline } = findScripts(raw);
+    for (const code of inline) {
+      entries.push({ code, dir: baseDir, from: tplFile });
+    }
+    for (const url of srcs) {
+      const src = toFsPath(baseDir, url);
+      if (isInside(baseDir, src)) {
+        entries.push({ file: src });
+      } else if (fs.existsSync(src)) {
+        inAssets.push({ file: src, hint: moveHint });
+      }
+    }
     rewriteHtmlUrls(raw, (url) => (urls.push(url), url));
     const moved = new Map<string, string>();
     for (const url of urls) {
       moved.set(url, await copyKeepingPath(url));
     }
     template = rewriteHtmlUrls(raw, (url) => moved.get(url) ?? url);
+  }
+
+  // Files the scripts import. Those inside the md's folder keep their path,
+  // so relative imports resolve as in the dev server.
+  const { files, warnings } = await collectImports(entries, baseDir);
+  for (const w of warnings) {
+    console.warn(`warning: ${w}`);
+  }
+  let imported = 0;
+  for (const src of files) {
+    if (!keptFiles.has(src)) {
+      await copySamePath(src);
+      imported++;
+    }
+  }
+  for (const { file, hint } of new Map(inAssets.map((a) => [a.file, a])).values()) {
+    await warnAssetImports(file, hint);
   }
 
   await fs.promises.writeFile(
@@ -223,5 +334,5 @@ export async function build(opts: BuildOpts): Promise<void> {
 
   const relOut = path.relative(process.cwd(), outDir);
   const rel = relOut.startsWith("..") ? outDir : relOut || ".";
-  console.log(`glide: built ${path.basename(mdPath)} -> ${rel}/index.html (${copied.size} assets)`);
+  console.log(`glide: built ${path.basename(mdPath)} -> ${rel}/index.html (${copied.size} assets, ${imported} imported files)`);
 }
