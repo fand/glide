@@ -108,7 +108,9 @@ This deck, embedded:
 <iframe class="docs-embed" title="glide docs, embedded" allowfullscreen></iframe>
 <script>
   // Set here, not in the markup: glide build would look for a file to copy.
-  Glide.currentSlide().querySelector("iframe").src = "./?embed";
+  glide.mount("iframe.docs-embed", (iframe) => {
+    iframe.src = "./?embed";
+  });
 </script>
 
 - The bar at the bottom right has prev / next, fullscreen and a link to the full deck.
@@ -336,36 +338,39 @@ A slide can hold a `<script>`. It runs each time the slide shows.
 ```html
 <canvas width="320" height="320"></canvas>
 <script>
-  const slide = Glide.currentSlide();
-  const ctx = slide.querySelector("canvas").getContext("2d");
-  const loop = (now) => {
-    const a = now / 500;
-    ctx.clearRect(0, 0, 320, 320);
-    ctx.fillStyle = "#8839ef";
-    ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
-    raf = requestAnimationFrame(loop);
-  };
-  let raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() => cancelAnimationFrame(raf));
+  glide.mount("canvas", (canvas) => {
+    const ctx = canvas.getContext("2d");
+    const loop = (now) => {
+      const a = now / 500;
+      ctx.clearRect(0, 0, 320, 320);
+      ctx.fillStyle = "#8839ef";
+      ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
+      raf = requestAnimationFrame(loop);
+    };
+    let raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  });
 </script>
 ```
 
 <canvas width="320" height="320" class="docs-demo"></canvas>
 <script>
-  const slide = Glide.currentSlide();
-  const ctx = slide.querySelector("canvas").getContext("2d");
-  const loop = (now) => {
-    const a = now / 500;
-    ctx.clearRect(0, 0, 320, 320);
-    ctx.fillStyle = "#8839ef";
-    ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
-    raf = requestAnimationFrame(loop);
-  };
-  let raf = requestAnimationFrame(loop);
-  Glide.onUnmount(() => cancelAnimationFrame(raf));
+  glide.mount("canvas.docs-demo", (canvas) => {
+    const ctx = canvas.getContext("2d");
+    const loop = (now) => {
+      const a = now / 500;
+      ctx.clearRect(0, 0, 320, 320);
+      ctx.fillStyle = "#8839ef";
+      ctx.fillRect(140 + Math.cos(a) * 100, 140 + Math.sin(a) * 100, 40, 40);
+      raf = requestAnimationFrame(loop);
+    };
+    let raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  });
 </script>
 
-- `Glide.currentSlide()` is this slide's `<section>`. `Glide.onUnmount()` runs when the slide leaves.
+- `glide.mount(selector, fn)` calls `fn` for each match in this slide. The function it returns runs when the slide leaves.
+- `deck.mount` in a deck script does the same on every slide.
 - `script:` in the frontmatter runs files once for the deck.
 - Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not.
 
