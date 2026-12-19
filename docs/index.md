@@ -174,6 +174,7 @@ Comments at the top of a slide, e.g. `<!-- hide -->`. They beat the frontmatter.
 | `layout`, `theme` | For this slide |
 | `hide` | Skip while presenting. Still printed |
 | `section: NAME` | Section name, from this slide on |
+| `class: a b` | Classes on this slide's `<section>` |
 | `live` | Re-capture every frame, or `live: false` |
 | `gpu: false` | Keep the slide out of the [GPU stage](#14) |
 

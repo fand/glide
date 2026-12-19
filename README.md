@@ -174,9 +174,19 @@ Right
 
 - Slides split on `---` lines (ignored inside code fences).
 - Frontmatter keys: `title`, `lang` (HTML `lang`, e.g. `ja`; default `en`), `meta` (description, OG image, URL; see [Meta tags](#meta-tags)), `theme`, `transition`, `duration` (seconds), `stepTransition` and `stepDuration` (see [Steps](#steps)), `layout`, `css` (extra stylesheet, relative to the md), `template` (HTML page the deck goes into, see [HTML template](#html-template)), `script` (scripts run once at deck start, see [Deck scripts](#deck-scripts)), `header` (items shown at the top right), `printSize` (PDF page size, e.g. `960x540`), `seekBar` (`false` turns off the [seek bar](#seek-bar)), `transitions` (custom shaders, see [Custom transitions](#custom-transitions)).
-- Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->` (`A | B` for a different back one, see [Going back](#going-back)), `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`, `<!-- hide -->`. They override the frontmatter.
+- Per-slide directives at the top of a slide: `<!-- transition: NAME ARGS -->`, `<!-- duration: N -->` (`A | B` for a different back one, see [Going back](#going-back)), `<!-- layout: ... -->`, `<!-- theme: ... -->`, `<!-- live -->`, `<!-- gpu: false -->`, `<!-- hide -->`, `<!-- class: a b -->`. They override the frontmatter.
 - `<!-- hide -->` (or `<!-- hide: true -->`): ←/→, swipe, Home/End skip the slide while presenting. It stays in print / PDF and keeps its page number, and `#N` still opens it.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
+- `<!-- class: a b -->` adds classes to the slide's `<section>`, after glide's own `slide layout-* theme-*`. Names are split on spaces. This slide only; later slides do not get them. The print view gets them too. Scripts can read them as `deck.slides[i].classes`.
+- Styling outside the slide: the header, section label and counter sit outside the slide, so use `:has()` in your `css`. The rule flips when the new slide's transition starts. The section label fades in 0.2s by default; set its `transition` to change that.
+  ```css
+  /* Hide the section label on some slides. */
+  #glide:has(.slide.no-label) .section-label { opacity: 0; }
+  /* Or by layout; no directive needed. */
+  #glide:has(.slide.layout-center) .section-label { opacity: 0; }
+  /* Print / PDF: each page has its own label. */
+  .print-page:has(.slide.no-label) .section-label { display: none; }
+  ```
 - `|||` splits a `two-column` slide into left and right. Headings at the top of the left side span both columns. To keep a heading in the left column, put text before it.
 - Markdown links open in a new tab, like Slidev. Links starting with `.`, `/` or `#` (e.g. `[next](#3)`) stay in the tab. To choose yourself, write `<a href="..." target="...">`.
 - Raw HTML works, e.g. `<img src="cat.gif" class="center w-60">`. Utility classes: `center`, `w-20` `w-30` `w-40` `w-60` `w-70` `w-80` `w-100`.

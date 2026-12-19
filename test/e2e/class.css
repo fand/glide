@@ -1,0 +1,6 @@
+#glide:has(.slide.no-label) .section-label {
+  opacity: 0;
+}
+.print-page:has(.slide.no-label) .section-label {
+  display: none;
+}
