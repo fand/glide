@@ -30,7 +30,8 @@ test("wrapped classic scripts get their own glide, one line down", () => {
   assert.equal(lines.at(-1), "}");
   const ctx = vm.createContext({ __glideScope: (id: number) => ({ id }), glide: "window glide" });
   vm.runInContext(out, ctx);
-  assert.deepEqual(vm.runInContext("seen", ctx), [5, 1]);
+  // An array from the vm context has another realm's prototype.
+  assert.equal(vm.runInContext("JSON.stringify(seen)", ctx), "[5,1]");
   assert.equal(vm.runInContext("glide", ctx), "window glide", "the outer glide is untouched");
 });
 
