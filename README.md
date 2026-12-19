@@ -93,7 +93,7 @@ deck.next();
 deck.on("change", ({ to }) => console.log("slide", to));
 ```
 
-The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `on(name, fn)` ([events](#events)), `mount(selector, fn)` ([set-up and clean-up](#set-up-and-clean-up)), `ready` and `destroy()`.
+The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `on(name, fn)` ([events](#events)), `mount(selector, fn)` ([set-up and clean-up](#set-up-and-clean-up)), `ready`, `waitFor(promise)` ([ready](#ready)) and `destroy()`.
 
 ### Ready
 
@@ -102,9 +102,28 @@ The deck has `current`, `step`, `currentSlide`, `next()`, `prev()`, `goto(i)`, `
 - the `css:` stylesheet and fonts,
 - the images (decoded) and videos (first frame) of the slide on screen. In print mode, every slide's. Lazy images and `preload="none"` videos are skipped, except in print mode,
 - the [deck scripts](#deck-scripts), including the promises their default exports return,
-- the GPU stage. Not in [embed mode](#embed-in-a-page), which starts it on the first input.
+- the GPU stage. Not in [embed mode](#embed-in-a-page), which starts it on the first input,
+- the promises given to `deck.waitFor(promise)`.
 
 A file that fails to load counts as done. Other slides' media is not waited for; glide preloads the images of the next and previous slides as you go.
+
+`deck.waitFor(promise)` holds `deck.ready` for work glide cannot see, e.g. an effect drawn after the deck scripts ran:
+
+```js
+export default function (deck) {
+  return deck.mount("img.vfx-logo", (img) => {
+    deck.waitFor(drawLogo(img));
+    return () => clearLogo(img);
+  });
+}
+```
+
+- A rejected promise counts as settled. glide does not log it; your code owns its errors.
+- Once `deck.ready` has resolved (or the deck is destroyed), `waitFor` does nothing. So a `deck.mount` function can call it on every mount.
+- A call made while glide is finishing still counts. After the last fonts and frames, glide checks again and waits for any new promise.
+- No timeout: a promise that never settles holds `deck.ready` forever. `glide pdf` prints after 30s anyway, with a warning.
+- It works in print mode. `deck.mount` does nothing there, so a script that draws into the print view calls `waitFor` by hand.
+- Slide scripts can call `glide.waitFor(...)` too. It only matters on the first slide, before the deck is ready.
 
 When it resolves, glide sets `data-ready` on `#glide` (`#glide-print` in print mode) and `data-glide-ready="1"` on `<html>`.
 
@@ -360,6 +379,7 @@ script:
 - `.js` loads as a classic script. Use `window.glide` for the deck.
 - `.mjs` loads as a module. If its default export is a function, glide calls it with the deck. A returned function runs on `deck.destroy()`.
 - If the default export returns a promise (an `async` function), the next script and [`deck.ready`](#ready) wait for it. Use it for set-up that must be done before the deck counts as ready, e.g. a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
+- For work that starts later (e.g. inside `deck.mount`), use [`deck.waitFor(promise)`](#ready).
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies them like `css:`. It does not follow `import`, so the files a script imports are not copied. See [Files a script imports](docs/template.md#files-a-script-imports).
 
@@ -379,7 +399,7 @@ export default function (deck) {
 
 - It also applies to the slide on screen when it is made, so the first slide needs no call by hand.
 - `fn(el, { slide, index })` runs once for each match in the mounted slide, never in glide's copies used for transitions. `.slide` matches the section itself, for work on the whole slide.
-- The function `fn` returns runs when the slide unmounts. If `fn` returns a promise (an `async` function), its value is the cleanup; if the slide is gone by then, the cleanup runs at once.
+- The function `fn` returns runs when the slide unmounts. If `fn` returns a promise (an `async` function), its value is the cleanup; if the slide is gone by then, the cleanup runs at once. `deck.ready` does not wait for that promise; use [`deck.waitFor`](#ready).
 - `fn` runs right after the slide is in the DOM, before its slide scripts start, so it does not find elements a slide script creates.
 - An `fn` or cleanup that throws is logged and does not stop the others.
 - `mount` returns a function that removes the registration and runs the cleanups of the elements mounted now. Returning it from the deck script runs it on `deck.destroy()`.

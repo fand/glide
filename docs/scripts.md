@@ -67,6 +67,7 @@ For a `.mjs` default export:
 
 - Return a function to clean up. It runs on `deck.destroy()`.
 - Return a promise (an `async` function) to make glide wait. The next script and `deck.ready` wait for it, and so does `glide pdf`. Use it for a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
+- For work that starts later (e.g. inside `deck.mount`), use [`deck.waitFor(promise)`](#deckwaitforpromise).
 
 ### `deck.mount(selector, fn)`
 
@@ -85,6 +86,7 @@ export default function (deck) {
 - It also applies to the slide on screen when it is made. The first slide needs no call by hand.
 - It searches the mounted slide only, never glide's copies used for transitions.
 - `fn` runs right after the slide is in the DOM, before the slide's scripts start.
+- If `fn` returns a promise, `deck.ready` does not wait for it. Use [`deck.waitFor`](#deckwaitforpromise).
 - It returns a function that removes the registration and runs the cleanups of the elements mounted now.
 - An `fn` or cleanup that throws is logged and does not stop the others.
 - It is not called in print views. A deck script that draws into the print view does it by hand.
@@ -101,6 +103,26 @@ Limits:
 
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies the script files, but not the files they `import`. See [Files a script imports](template.md#files-a-script-imports).
+
+### `deck.waitFor(promise)`
+
+Hold `deck.ready` (and `glide pdf`) until `promise` settles. Use it for work glide cannot see, e.g. an effect drawn after the deck scripts ran:
+
+```js
+export default function (deck) {
+  return deck.mount("img.vfx-logo", (img) => {
+    deck.waitFor(drawLogo(img));
+    return () => clearLogo(img);
+  });
+}
+```
+
+- A rejected promise counts as settled. glide does not log it.
+- Once the deck is ready (or destroyed), it does nothing. So a `deck.mount` function can call it on every mount.
+- A call made while glide is finishing still counts.
+- No timeout: a promise that never settles holds `deck.ready` forever. `glide pdf` prints after 30s anyway.
+- It works in print mode, where `deck.mount` does nothing: call it by hand there.
+- A slide script can call `glide.waitFor(...)`. It only matters on the first slide.
 
 ## Events
 
