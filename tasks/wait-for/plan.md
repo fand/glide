@@ -1,6 +1,6 @@
 # `deck.waitFor(promise)`
 
-Status: plan (2026-12-18).
+Status: done (2026-12-18). Checked in Chrome with HTML-in-Canvas; the fallback is not checked.
 
 Let a script hold `deck.ready` until its own work is done.
 
