@@ -148,6 +148,12 @@ export type Deck = ParsedDeck & {
    */
   readonly ready: Promise<void>;
   /**
+   * Hold `ready` until `promise` settles, for work glide cannot see (an effect
+   * drawn after the deck scripts ran). A rejection counts as settled. Does
+   * nothing once the deck is ready or destroyed.
+   */
+  waitFor(promise: Promise<unknown>): void;
+  /**
    * Listen for a deck event. Returns a function that removes the listener.
    * The first slide fires nothing (use `ready`). In print mode nothing fires.
    */
@@ -466,6 +472,7 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
   const noop = () => {};
   const deck: Deck = {
     ready: ready.promise,
+    waitFor: ready.add,
     meta: a.meta,
     slides: a.slides,
     stepDefaults: a.stepDefaults,
@@ -1289,6 +1296,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
 
   const deck: Deck = {
     ready: ready.promise,
+    waitFor: ready.add,
     meta,
     slides,
     stepDefaults,

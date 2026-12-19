@@ -2,8 +2,9 @@
  * `deck.ready`: one promise for "the first screen is complete".
  *
  * The deck tracks what it waits for (styles, fonts, media, deck scripts, the
- * GPU stage) with `when()`. Once all of it has settled, and two frames later
- * so the last DOM change is painted, it marks the deck:
+ * GPU stage) with `when()`, and scripts add their own with `add()`
+ * (`deck.waitFor`). Once all of it has settled, and two frames later so the
+ * last DOM change is painted, it marks the deck:
  * `#glide[data-ready]` and `<html data-glide-ready="1">` (what `glide pdf`
  * waits for). Failures count as settled: a broken image must not hold the
  * deck back forever.
@@ -17,6 +18,8 @@ export type ReadyState = {
   readonly promise: Promise<void>;
   /** Wait for these (with any already given) before marking `el` ready. Call once. */
   when(el: HTMLElement, waits: Iterable<Promise<unknown> | null | undefined>): void;
+  /** Wait for `promise` too, before or after `when()`. Does nothing unless pending. */
+  add(promise: Promise<unknown>): void;
   /** Stop waiting. Rejects the promise unless it has already resolved. */
   abort(): void;
 };
@@ -33,30 +36,51 @@ export function createReady(frame: Frame = nextFrame): ReadyState {
   });
   promise.catch(() => {});
   let state: "pending" | "ready" | "aborted" = "pending";
+  /** Waits not yet awaited. Each pass takes them all; settled ones are not kept. */
+  const queue: Promise<unknown>[] = [];
+
+  const add = (w: Promise<unknown>) => {
+    if (state === "pending") {
+      queue.push(w);
+    }
+  };
 
   return {
     promise,
+    add,
     when(el, waits) {
-      void Promise.allSettled([...waits].filter((w) => w != null))
-        // Fonts last: the stylesheet, scripts or new content may have started more loads.
-        .then(() => document.fonts?.ready)
-        .then(frame)
-        .then(frame)
-        .then(() => {
+      for (const w of waits) {
+        if (w != null) {
+          add(w);
+        }
+      }
+      void (async () => {
+        while (state === "pending") {
+          await Promise.allSettled(queue.splice(0));
+          // Fonts last: the stylesheet, scripts or new content may have started more loads.
+          await document.fonts?.ready;
+          await frame();
+          await frame();
           if (state !== "pending") {
             return;
+          }
+          // Something added during this pass (a font load can start a new effect): go again.
+          if (queue.length > 0) {
+            continue;
           }
           state = "ready";
           el.dataset.ready = "";
           document.documentElement.dataset.glideReady = "1";
           resolve();
-        });
+        }
+      })();
     },
     abort() {
       if (state === "pending") {
         reject(new DOMException("The deck was destroyed before it was ready.", "AbortError"));
       }
       state = "aborted";
+      queue.length = 0;
     },
   };
 }
