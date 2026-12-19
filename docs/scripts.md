@@ -102,7 +102,7 @@ A registration lives as long as the script that made it:
 Limits:
 
 - Module scripts do not load on `file://`. Serve the folder over http.
-- `glide build` copies the script files, but not the files they `import`. See [Files a script imports](template.md#files-a-script-imports).
+- `glide build` copies the script files and the local files they import, if they are inside the md's folder. See [Files a script imports](template.md#files-a-script-imports).
 
 ### `deck.waitFor(promise)`
 

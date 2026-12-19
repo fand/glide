@@ -104,6 +104,69 @@ test("glide build copies frontmatter scripts", { skip: !fs.existsSync(cli) ? "ru
   fs.rmSync(tmp, { recursive: true });
 });
 
+test("glide build copies the files scripts import", { skip: !fs.existsSync(cli) ? "run pnpm build first" : false }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "glide-imports-"));
+  const dir = path.join(tmp, "deck");
+  const files: Record<string, string> = {
+    "deck/main.mjs": [
+      'import "./lib/a.mjs";',
+      'import "./missing.mjs";',
+      'import "three";',
+      'import "https://esm.sh/x";',
+      'const data = new URL("./data.json", import.meta.url);',
+      'export default () => import("./c.mjs");',
+    ].join("\n"),
+    "deck/lib/a.mjs": 'import "../shared/b.mjs";',
+    "deck/shared/b.mjs": 'import "../lib/a.mjs";\nimport "../../outside.mjs";',
+    "deck/c.mjs": "export const c = 1;",
+    "deck/data.json": "{}",
+    "deck/t.mjs": "1;",
+    "deck/s.mjs": "1;",
+    "deck/flat.mjs": 'import "./dep.mjs";',
+    "deck/dep.mjs": "1;",
+    "outside.mjs": "1;",
+    "deck/page.html": [
+      '<!doctype html><html><head><meta name="glide"></head>',
+      '<body><script type="module">import "./t.mjs";</script><div id="glide-root"></div></body></html>',
+    ].join("\n"),
+  };
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
+    fs.writeFileSync(path.join(tmp, name), text);
+  }
+  const md = path.join(dir, "deck.md");
+  fs.writeFileSync(
+    md,
+    [
+      "---",
+      "script: ./main.mjs",
+      "template: ./page.html",
+      "---",
+      "# One",
+      "",
+      '<script type="module">import "./s.mjs";</script>',
+      "",
+      "---",
+      '<script src="./flat.mjs"></script>',
+      "",
+    ].join("\n"),
+  );
+  const out = path.join(tmp, "dist");
+  const r = spawnSync(process.execPath, [cli, "build", "-o", out, md], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ["main.mjs", "lib/a.mjs", "shared/b.mjs", "c.mjs", "data.json", "t.mjs", "s.mjs", "assets/flat.mjs"]) {
+    assert.ok(fs.existsSync(path.join(out, name)), name);
+  }
+  const copied = fs.readdirSync(out, { recursive: true }).map(String);
+  assert.ok(!copied.some((f) => path.basename(f) === "outside.mjs"), copied.join(", "));
+  assert.ok(!copied.some((f) => path.basename(f) === "dep.mjs"), copied.join(", "));
+  assert.match(r.stderr, /imports '\.\.\/\.\.\/outside\.mjs' from outside the md's folder/);
+  assert.match(r.stderr, /imports missing file '\.\/missing\.mjs'/);
+  assert.match(r.stderr, /flat\.mjs' is copied to assets\/, so its relative imports \('\.\/dep\.mjs'\) will not resolve/);
+  assert.match(r.stdout.trim().split("\n").at(-1) ?? "", /6 imported files/);
+  fs.rmSync(tmp, { recursive: true });
+});
+
 test("renderHtml writes description, Open Graph and Twitter tags", async () => {
   const { renderHtml } = await import("../src/cli/template.ts");
   const html = renderHtml({
