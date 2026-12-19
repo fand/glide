@@ -143,7 +143,7 @@ Fields of `transition`:
 
 ### Which event to use
 
-- To move something with the transition, use `transition`.
+- To move something with the transition, use `transition`. CSS that only needs the duration can use `--glide-duration` on `#glide`, with no script (see the README).
 - To act when the new slide has settled, use `change`.
 - To set up the new slide's DOM early, use `deck.mount`.
 - For the first slide, use `deck.ready`. No event fires for it.

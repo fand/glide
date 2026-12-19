@@ -144,3 +144,30 @@ test("an ease set as a field on the base class is kept and passed on", () => {
   t.end?.();
   assert.deepEqual(fired, [["linear", 1]]);
 });
+
+test("started() gives the duration of the run that took the fn, else null", () => {
+  const { Fake } = fakeClass();
+  const hook = createHook();
+  const a = () => {};
+  hook.set(a);
+  assert.equal(hook.started(a), null, "no run took it yet");
+  const t = new (hook.hooked(Fake))();
+  t.start?.(run(1.25));
+  assert.equal(hook.started(a), 1.25);
+  assert.equal(hook.started(() => {}), null, "a fn no run took");
+});
+
+test("started() keeps each fn's own value", () => {
+  const { Fake } = fakeClass();
+  const hook = createHook();
+  const t = new (hook.hooked(Fake))();
+  const a = () => {};
+  const b = () => {};
+  hook.set(a);
+  t.start?.(run(0.4));
+  t.end?.();
+  hook.set(b);
+  t.start?.(run(0.7));
+  assert.equal(hook.started(a), 0.4);
+  assert.equal(hook.started(b), 0.7);
+});

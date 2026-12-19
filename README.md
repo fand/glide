@@ -178,7 +178,7 @@ Right
 - `<!-- hide -->` (or `<!-- hide: true -->`): ←/→, swipe, Home/End skip the slide while presenting. It stays in print / PDF and keeps its page number, and `#N` still opens it.
 - `<!-- section: NAME -->` names a section. The slide and every slide after it get `data-section="NAME"` on their `<section class="slide">`, until the next `section` directive. `<!-- section -->` with no name clears it. The name shows at the bottom left (`.section-label`), outside the transition. `#glide` also gets `data-section` for the current slide.
 - `<!-- class: a b -->` adds classes to the slide's `<section>`, after glide's own `slide layout-* theme-*`. Names are split on spaces. This slide only; later slides do not get them. The print view gets them too. Scripts can read them as `deck.slides[i].classes`.
-- Styling outside the slide: the header, section label and counter sit outside the slide, so use `:has()` in your `css`. The rule flips when the new slide's transition starts. The section label fades in 0.2s by default; set its `transition` to change that.
+- Styling outside the slide: the header, section label and counter sit outside the slide, so use `:has()` in your `css`. The rule flips when the new slide is inserted, just before its transition starts. The section label fades in 0.2s by default; set its `transition` to change that.
   ```css
   /* Hide the section label on some slides. */
   #glide:has(.slide.no-label) .section-label { opacity: 0; }
@@ -186,6 +186,23 @@ Right
   #glide:has(.slide.layout-center) .section-label { opacity: 0; }
   /* Print / PDF: each page has its own label. */
   .print-page:has(.slide.no-label) .section-label { display: none; }
+  ```
+- `--glide-duration` on `#glide` is the duration of the slide transition, for CSS that moves in step with it:
+  - Right before the new slide is inserted, glide sets it to the duration of the transition about to play, e.g. `2.5s`. A cut gives `0s`.
+  - At the end of the transition (`change`), it goes back to `0s`.
+  - It is always set (`0s` at start), so `var(--glide-duration)` needs no fallback. Steps don't change it. Not set in print.
+  - CSS starts when the slide is inserted, 2–3 frames before the GPU animation starts.
+
+  This hides the section label on `center` slides, in step with the transition, instead of the default 0.2s. It fades out over the first half and back in over the second half:
+  ```css
+  #overlay .section-label {
+    --half: calc(var(--glide-duration) / 2);
+    transition: opacity var(--half) ease var(--half);   /* in: second half */
+  }
+  #glide:has(.slide.layout-center) #overlay .section-label {
+    opacity: 0;
+    transition: opacity var(--half) ease 0s;            /* out: first half */
+  }
   ```
 - `|||` splits a `two-column` slide into left and right. Headings at the top of the left side span both columns. To keep a heading in the left column, put text before it.
 - Markdown links open in a new tab, like Slidev. Links starting with `.`, `/` or `#` (e.g. `[next](#3)`) stay in the tab. To choose yourself, write `<a href="..." target="...">`.
@@ -435,6 +452,7 @@ A registration lives as long as the script that made it:
 
 - With a transition: the new slide mounts (deck-wide `mount` functions run, then its scripts start), then `transition`, then `change` when the animation ends. On a cut (`none`, `duration: 0`, `gpu: false`, `--no-gpu`, reduced motion, a shader that fails to load): `change` only.
 - `change` fires at the end of the transition, not on the key press. To move with the transition, use `transition`. To set up the new slide's DOM early, use [`deck.mount`](#set-up-and-clean-up).
+- CSS that only needs the duration can use `--glide-duration` (see [Markdown](#markdown)), with no script.
 - Fast keys: a new `transition` or a `change` ends the last transition. A → B → C fast gives `transition` (B), `transition` (C), then one `change` (C) with `from` = A.
 - Every burst of key presses ends in one `change`. A → B → A fast gives a `change` with `from === to`.
 - A shader that fails to compile gives `transition`, then `change` at once.

@@ -73,8 +73,8 @@ export type Page = {
   key(k: keyof typeof KEYS): Promise<void>;
 };
 
-/** Open `url` in a new tab and collect its errors. */
-export async function openPage(cdp: Cdp, url: string): Promise<Page> {
+/** Open `url` in a new tab and collect its errors. `reducedMotion` emulates `prefers-reduced-motion: reduce`. */
+export async function openPage(cdp: Cdp, url: string, opts: { reducedMotion?: boolean } = {}): Promise<Page> {
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
   const errors: string[] = [];
@@ -113,6 +113,10 @@ export async function openPage(cdp: Cdp, url: string): Promise<Page> {
     await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...base }, sessionId);
   };
 
+  if (opts.reducedMotion) {
+    const features = [{ name: "prefers-reduced-motion", value: "reduce" }];
+    await cdp.send("Emulation.setEmulatedMedia", { features }, sessionId);
+  }
   await cdp.send("Page.navigate", { url }, sessionId);
   return { errors, evaluate, until, key };
 }
