@@ -83,7 +83,7 @@ export type ChangeDetail = {
   to: number;
   direction: Direction;
   /**
-   * `deck.step` when `change` fires. A slide starts with all steps after
+   * `glide.step` when `change` fires. A slide starts with all steps after
    * `prev()`, else 0 (or the hash's `.S`); steps taken during the transition count.
    */
   step: number;
@@ -105,7 +105,7 @@ export type TransitionDetail = {
   reverse: boolean;
 };
 
-export type DeckEvents = {
+export type GlideEvents = {
   /** The animation of a slide change starts. Not on a cut. */
   transition: TransitionDetail;
   /** The new slide is the only one shown: when the transition ends, or right away on a cut. */
@@ -127,21 +127,21 @@ export type StepContext = StepDetail & {
 
 /**
  * Shows or hides the elements of a step change. The default calls `apply()`
- * right away. `deck.step` has already changed when this runs.
+ * right away. `glide.step` has already changed when this runs.
  */
 export type StepHandler = (ctx: StepContext) => void | Promise<void>;
 
-/** What `deck.mount()` passes to its function with each element. */
+/** What `glide.mount()` passes to its function with each element. */
 export type MountContext = {
   /** The <section> the element is in. */
   slide: HTMLElement;
-  /** Its slide number, for `deck.slides[index]`. */
+  /** Its slide number, for `glide.slides[index]`. */
   index: number;
 };
 
 type MountFn = (el: Element, ctx: MountContext) => void | (() => void) | Promise<void | (() => void)>;
 
-export type Deck = ParsedDeck & {
+export type Glide = ParsedDeck & {
   /**
    * Resolves once the first screen is complete: the deck css, fonts, the media
    * of the first slide (every slide in print mode), the deck scripts (including
@@ -160,7 +160,7 @@ export type Deck = ParsedDeck & {
    * Listen for a deck event. Returns a function that removes the listener.
    * The first slide fires nothing (use `ready`). In print mode nothing fires.
    */
-  on<K extends keyof DeckEvents>(name: K, fn: (detail: DeckEvents[K]) => void): () => void;
+  on<K extends keyof GlideEvents>(name: K, fn: (detail: GlideEvents[K]) => void): () => void;
   readonly current: number;
   /**
    * The mounted `<section>` of the current slide, never a clone. Inside
@@ -469,11 +469,11 @@ html.glide-print { font-size: ${fontSize}px; }
 }
 
 /** Print mode (`?print`): only the print view, no live deck. */
-function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Promise<void> } {
+function runPrint(a: PrintArgs, ready: ReadyState): { glide: Glide; viewReady: Promise<void> } {
   const view = mountPrintView(a);
 
   const noop = () => {};
-  const deck: Deck = {
+  const glide: Glide = {
     ready: ready.promise,
     waitFor: ready.add,
     meta: a.meta,
@@ -505,7 +505,7 @@ function runPrint(a: PrintArgs, ready: ReadyState): { deck: Deck; viewReady: Pro
       delete document.documentElement.dataset.glideReady;
     },
   };
-  return { deck, viewReady: view.ready };
+  return { glide, viewReady: view.ready };
 }
 
 /** Ids for `mountScripts`, unique across every deck on the page. */
@@ -513,21 +513,21 @@ let scopeSeq = 0;
 
 /**
  * The `glide` of each slide script, by scope id, for every deck on the page.
- * At unmount the entry becomes its deck's dead scope; `deck.destroy()` drops
+ * At unmount the entry becomes its deck's dead scope; `glide.destroy()` drops
  * the deck's entries.
  */
-const scopes = new Map<number, Deck>();
+const scopes = new Map<number, Glide>();
 /** For an id no deck knows (its deck is destroyed): `mount` and `waitFor` do nothing. */
 const goneScope = { mount: () => () => {}, waitFor: () => {} };
 (globalThis as { __glideScope?: (id: number) => unknown }).__glideScope = (id) =>
   scopes.get(id) ?? goneScope;
 
 /** Set `--glide-duration` in seconds, rounded to ms so float noise (0.30000000000000004) stays out. */
-function setDuration(glide: HTMLElement, seconds: number): void {
-  glide.style.setProperty("--glide-duration", `${seconds > 0 ? Number(seconds.toFixed(3)) : 0}s`);
+function setDuration(glideEl: HTMLElement, seconds: number): void {
+  glideEl.style.setProperty("--glide-duration", `${seconds > 0 ? Number(seconds.toFixed(3)) : 0}s`);
 }
 
-export function run(md: string, opts: RunOpts = {}): Deck {
+export function run(md: string, opts: RunOpts = {}): Glide {
   const { meta, slides, stepDefaults } = parse(md);
   const root = opts.root ?? document.body;
   const base = new URL(opts.baseUrl ?? "./", document.baseURI);
@@ -610,16 +610,16 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   const print = opts.print ?? new URLSearchParams(location.search).has("print");
   const ready = createReady();
   if (print) {
-    const { deck, viewReady } = runPrint(printArgs, ready);
-    ready.when(deck.el, [viewReady, runDeckScripts(deck, meta.scripts, base)]);
-    return deck;
+    const { glide, viewReady } = runPrint(printArgs, ready);
+    ready.when(glide.el, [viewReady, runDeckScripts(glide, meta.scripts, base)]);
+    return glide;
   }
 
   const embed = opts.embed ?? new URLSearchParams(location.search).has("embed");
-  const glide = el("div", { id: "glide", class: `theme-${deckTheme}` });
-  glide.classList.toggle("embed", embed);
+  const glideEl = el("div", { id: "glide", class: `theme-${deckTheme}` });
+  glideEl.classList.toggle("embed", embed);
   // Set from the start, so `var(--glide-duration)` needs no fallback.
-  setDuration(glide, 0);
+  setDuration(glideEl, 0);
   const stage = el("div", { id: "stage" });
   const domLayer = el("div", { id: "stage-dom" });
   const overlay = el("div", { id: "overlay", class: `theme-${deckTheme}` });
@@ -670,8 +670,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   const help = el("div", { id: "glide-help", role: "dialog", "aria-label": "Keyboard shortcuts" });
   help.innerHTML = HELP_HTML;
   help.hidden = true;
-  glide.append(stage, domLayer, overlay, help);
-  root.appendChild(glide);
+  glideEl.append(stage, domLayer, overlay, help);
+  root.appendChild(glideEl);
 
   const preloaded = new Set<string>();
   function preload(i: number): void {
@@ -691,7 +691,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   let swap: SwapHandler | null = null;
   let stepHandler: StepHandler | null = null;
   let plainDom: ((index: number) => boolean) | null = null;
-  const events = createEmitter<DeckEvents>();
+  const events = createEmitter<GlideEvents>();
   /** The slide of the last `change` (the start slide before the first one). */
   let lastChanged = -1;
   /** Bumped by each slide change, so a stale swap can tell a newer one started. */
@@ -760,8 +760,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   };
 
   /** A `glide` for the scripts of `section`: its `mount` is for this mount only. */
-  function bindScope(section: HTMLElement, index: number): Deck {
-    const bound = Object.create(deck) as Deck;
+  function bindScope(section: HTMLElement, index: number): Glide {
+    const bound = Object.create(glide) as Glide;
     bound.mount = (selector, fn) => {
       const live = new Set<() => void>();
       mountIn(section, index, selector, fn as MountFn, live);
@@ -817,9 +817,9 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     const name = slides[i].section;
     sectionLabel.textContent = name ?? "";
     if (name === undefined) {
-      delete glide.dataset.section;
+      delete glideEl.dataset.section;
     } else {
-      glide.dataset.section = name;
+      glideEl.dataset.section = name;
     }
     preload(nextShown(i, 1));
     preload(nextShown(i, -1));
@@ -843,12 +843,12 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     seekBar.setAttribute("aria-valuetext", `${current + 1} / ${slides.length}${name ? `, ${name}` : ""}`);
   }
 
-  const seekOpen = () => glide.hasAttribute("data-seek-open");
+  const seekOpen = () => glideEl.hasAttribute("data-seek-open");
   function toggleSeek(open = !seekOpen()): void {
     if (!seekBar || open === seekOpen()) {
       return;
     }
-    glide.toggleAttribute("data-seek-open", open);
+    glideEl.toggleAttribute("data-seek-open", open);
     counter.setAttribute("aria-expanded", String(open));
     if (open) {
       syncSeek();
@@ -880,8 +880,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     }
     const o = overlay.getBoundingClientRect();
     const a = seekAnchor.getBoundingClientRect();
-    glide.style.setProperty("--seek-right", `${o.right - a.left}px`);
-    glide.style.setProperty("--seek-center", `${o.bottom - (a.top + a.bottom) / 2}px`);
+    glideEl.style.setProperty("--seek-right", `${o.right - a.left}px`);
+    glideEl.style.setProperty("--seek-center", `${o.bottom - (a.top + a.bottom) / 2}px`);
   }
   const seekResize = seekAnchor ? new ResizeObserver(placeSeek) : null;
   if (seekBar && seekAnchor) {
@@ -1001,7 +1001,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     const from = lastChanged;
     lastChanged = to;
     // No newer swap is running (this is the latest navigation), so nothing it set is lost.
-    setDuration(glide, 0);
+    setDuration(glideEl, 0);
     events.emit("change", { from, to, direction: to === from ? direction : to > from ? 1 : -1, step });
   }
 
@@ -1043,7 +1043,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
         // A stale swap that still lands on `to` (A → B → A → B) leaves the
         // variable to the latest one, which may already be animating or settled.
         if (id === goSeq) {
-          setDuration(glide, duration);
+          setDuration(glideEl, duration);
         }
         return mountSlide(to);
       },
@@ -1121,7 +1121,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (document.fullscreenElement) {
       void document.exitFullscreen();
     } else {
-      void glide.requestFullscreen?.().catch((err: unknown) => {
+      void glideEl.requestFullscreen?.().catch((err: unknown) => {
         console.warn("glide: fullscreen failed:", err);
       });
     }
@@ -1142,7 +1142,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     // A script can dispatch a key event on `window` or `document`; those have no `closest()`.
     // `Element`, not `HTMLElement`: a focused SVG element counts too.
     const t = e.target instanceof Element ? (e.target as HTMLElement) : null;
-    if (e.key === "Escape" && t && t !== document.body && glide.contains(t)) {
+    if (e.key === "Escape" && t && t !== document.body && glideEl.contains(t)) {
       // Leave a focused control so the arrow keys turn pages again.
       t.blur();
       return;
@@ -1298,18 +1298,18 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   window.addEventListener("afterprint", hidePrintView);
   window.addEventListener("keydown", onKey);
   window.addEventListener("resize", onResize);
-  glide.addEventListener("pointerdown", onPointerDown);
-  glide.addEventListener("pointerup", onPointerUp);
-  glide.addEventListener("pointercancel", onPointerCancel);
-  glide.addEventListener("touchmove", onTouchMove, { passive: true });
-  glide.addEventListener("touchend", onTouchEnd);
-  glide.addEventListener("touchcancel", onTouchEnd);
-  glide.addEventListener("click", onClick);
+  glideEl.addEventListener("pointerdown", onPointerDown);
+  glideEl.addEventListener("pointerup", onPointerUp);
+  glideEl.addEventListener("pointercancel", onPointerCancel);
+  glideEl.addEventListener("touchmove", onTouchMove, { passive: true });
+  glideEl.addEventListener("touchend", onTouchEnd);
+  glideEl.addEventListener("touchcancel", onTouchEnd);
+  glideEl.addEventListener("click", onClick);
   help.addEventListener("click", (e) => {
     e.stopPropagation();
     toggleHelp(false);
   });
-  glide.addEventListener("wheel", onWheel, { passive: false });
+  glideEl.addEventListener("wheel", onWheel, { passive: false });
   if (useHash) {
     window.addEventListener("hashchange", onHashChange);
   }
@@ -1318,13 +1318,13 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   let destroyed = false;
   let stopLazyStart = () => {};
 
-  const deck: Deck = {
+  const glide: Glide = {
     ready: ready.promise,
     waitFor: ready.add,
     meta,
     slides,
     stepDefaults,
-    el: glide,
+    el: glideEl,
     stage,
     print: false,
     embed,
@@ -1395,16 +1395,16 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       window.removeEventListener("click", onSeekOutside, true);
       seekResize?.disconnect();
       stopLazyStart();
-      glide.remove();
+      glideEl.remove();
       cssLink?.remove();
     },
   };
 
   /** The `glide` of a slide script whose slide is gone: `mount` does nothing. */
-  const deadScope = Object.create(deck) as Deck;
+  const deadScope = Object.create(glide) as Glide;
   deadScope.mount = () => () => {};
 
-  // After `deck`: the first slide's inline scripts run inside `go()`.
+  // After `glide`: the first slide's inline scripts run inside `go()`.
   const startAt = useHash ? parseHash(location.hash) : null;
   go(startAt?.slide ?? firstShown(), startAt?.step ?? 0);
   // Only the slide on screen: the others are not in the DOM yet.
@@ -1423,7 +1423,7 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (destroyed) {
       return;
     }
-    return attachTransitions(deck, events.emit, customTransitions(opts.shaders)).then(
+    return attachTransitions(glide, events.emit, customTransitions(opts.shaders)).then(
       (t) => {
         if (destroyed) {
           t.destroy();
@@ -1451,29 +1451,29 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     }
   }
 
-  ready.when(glide, [
+  ready.when(glideEl, [
     stylesheetReady(cssLink),
     firstMedia,
-    runDeckScripts(deck, meta.scripts, base),
+    runDeckScripts(glide, meta.scripts, base),
     gpuReady,
   ]);
-  return deck;
+  return glide;
 }
 
 /**
  * A deck script module's default export. The returned function runs on
- * `deck.destroy()`. If it returns a promise, the next script and `deck.ready`
+ * `glide.destroy()`. If it returns a promise, the next script and `glide.ready`
  * wait for it.
  */
-export type DeckScript = (deck: Deck) => void | (() => void) | Promise<void | (() => void)>;
+export type GlideScript = (glide: Glide) => void | (() => void) | Promise<void | (() => void)>;
 
 /**
  * Run the frontmatter `script` files once, in order, after the deck is in the DOM.
- * `.mjs` loads as a module; if its default export is a function, call it with the deck.
+ * `.mjs` loads as a module; if its default export is a function, call it with the glide object.
  * Other files load as classic scripts.
  * Resolves once every script has run (or failed), or the deck is destroyed.
  */
-function runDeckScripts(deck: Deck, srcs: string[], base: URL): Promise<void> {
+function runDeckScripts(glide: Glide, srcs: string[], base: URL): Promise<void> {
   if (srcs.length === 0) {
     return Promise.resolve();
   }
@@ -1495,7 +1495,7 @@ function runDeckScripts(deck: Deck, srcs: string[], base: URL): Promise<void> {
     if (/\.mjs(?:[?#]|$)/i.test(src)) {
       const mod = (await import(/* @vite-ignore */ url)) as { default?: unknown };
       if (typeof mod.default === "function" && !destroyed) {
-        addCleanup(await (mod.default as DeckScript)(deck));
+        addCleanup(await (mod.default as GlideScript)(glide));
       }
       return;
     }
@@ -1509,8 +1509,8 @@ function runDeckScripts(deck: Deck, srcs: string[], base: URL): Promise<void> {
     });
   };
 
-  const destroy = deck.destroy;
-  deck.destroy = () => {
+  const destroy = glide.destroy;
+  glide.destroy = () => {
     destroyed = true;
     for (const fn of cleanups.splice(0)) {
       try {
@@ -1522,7 +1522,7 @@ function runDeckScripts(deck: Deck, srcs: string[], base: URL): Promise<void> {
     for (const s of els) {
       s.remove();
     }
-    destroy.call(deck);
+    destroy.call(glide);
   };
 
   return (async () => {

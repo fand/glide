@@ -1,6 +1,6 @@
 /**
  * Drives a small deck in headless Chrome with real key events and checks the
- * deck events (`deck.on`) and the console. Needs `pnpm build` (it serves the
+ * deck events (`glide.on`) and the console. Needs `pnpm build` (it serves the
  * deck with dist/cli.js) and Chrome.
  */
 import { test } from "node:test";

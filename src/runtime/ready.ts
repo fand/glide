@@ -1,17 +1,17 @@
 /**
- * `deck.ready`: one promise for "the first screen is complete".
+ * `glide.ready`: one promise for "the first screen is complete".
  *
  * The deck tracks what it waits for (styles, fonts, media, deck scripts, the
  * GPU stage) with `when()`, and scripts add their own with `add()`
- * (`deck.waitFor`). Once all of it has settled, and two frames later so the
+ * (`glide.waitFor`). Once all of it has settled, and two frames later so the
  * last DOM change is painted, it marks the deck:
  * `#glide[data-ready]` and `<html data-glide-ready="1">` (what `glide pdf`
  * waits for). Failures count as settled: a broken image must not hold the
  * deck back forever.
  *
- * `abort()` (on `deck.destroy()` before that) rejects with an AbortError. The
+ * `abort()` (on `glide.destroy()` before that) rejects with an AbortError. The
  * promise is marked as handled, like `Animation.ready`, so a page that never
- * looks at `deck.ready` gets no unhandled rejection.
+ * looks at `glide.ready` gets no unhandled rejection.
  */
 
 export type ReadyState = {

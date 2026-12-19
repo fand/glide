@@ -1,5 +1,5 @@
 import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
-import type { Deck, DeckEvents, StepContext } from "./deck.ts";
+import type { Glide, GlideEvents, StepContext } from "./glide.ts";
 import type { Emitter } from "./events.ts";
 import { staticClone } from "./clone.ts";
 import { parseTransition, type Transition } from "./frontmatter.ts";
@@ -15,8 +15,8 @@ export type Transitions = { destroy(): void };
 const MOVING =
   "video, canvas, iframe, img[src$='.gif' i], animate, animateTransform, animateMotion";
 
-function wantsFrames(section: HTMLElement, deck: Deck, hic: boolean): boolean {
-  const live = deck.slides[Number(section.dataset.index)]?.live;
+function wantsFrames(section: HTMLElement, glide: Glide, hic: boolean): boolean {
+  const live = glide.slides[Number(section.dataset.index)]?.live;
   if (live !== undefined) {
     return live;
   }
@@ -124,23 +124,23 @@ const stepWarned = new Set<string>();
  * names one, else the deck's `stepTransition`. Duration: the first `Ds` in
  * `data-step`, then the transition's own, then the deck's `stepDuration`.
  */
-function stepTransition(deck: Deck, els: HTMLElement[]): { t: Transition; duration: number } {
+function stepTransition(glide: Glide, els: HTMLElement[]): { t: Transition; duration: number } {
   const values = els.map((e) => parseStep(e.getAttribute("data-step")));
   const name = values.find((v) => v.transition)?.transition;
-  const t = name ? expandTransition(parseTransition(name), deck.meta.transitionDefs) : deck.stepDefaults.transition;
-  const duration = values.find((v) => v.duration !== undefined)?.duration ?? t.duration ?? deck.stepDefaults.duration;
+  const t = name ? expandTransition(parseTransition(name), glide.meta.transitionDefs) : glide.stepDefaults.transition;
+  const duration = values.find((v) => v.duration !== undefined)?.duration ?? t.duration ?? glide.stepDefaults.duration;
   return { t, duration };
 }
 
 /**
- * Run slide transitions on `deck.stage` with `vfx.addTransition`.
+ * Run slide transitions on `glide.stage` with `vfx.addTransition`.
  * The stage is plain DOM until the first run wraps it with HTML-in-Canvas,
  * and stays wrapped after that. Without HTML-in-Canvas, vfx-js falls back
  * to dom-to-canvas capture.
  */
 export async function attachTransitions(
-  deck: Deck,
-  emit: Emitter<DeckEvents>["emit"],
+  glide: Glide,
+  emit: Emitter<GlideEvents>["emit"],
   local: TransitionMap = new Map(),
 ): Promise<Transitions> {
   const hic = supportsHtmlInCanvas();
@@ -150,8 +150,8 @@ export async function attachTransitions(
     );
   }
 
-  const vfx = new VFX({ scrollPadding: false, wrapper: deck.el, zIndex: 0 });
-  const stage = deck.stage;
+  const vfx = new VFX({ scrollPadding: false, wrapper: glide.el, zIndex: 0 });
+  const stage = glide.stage;
   const transition = vfx.addTransition(stage, { keepWrapped: true });
   // Fires `transition` on the first animated frame of a slide change. Steps stay silent.
   const hook = createHook();
@@ -188,7 +188,7 @@ export async function attachTransitions(
   // Slides the stage cannot show live (cross-origin iframes, interactive
   // content without hit testing, ...) are "parked": they sit in the GPU
   // stage while a transition runs and move to the plain-DOM layer when idle.
-  const isPlain = (i: number) => deck.slides[i]?.gpu === false;
+  const isPlain = (i: number) => glide.slides[i]?.gpu === false;
   let parks: boolean[] = [];
   const parksIdle = (i: number) => parks[i] ?? false;
 
@@ -201,15 +201,15 @@ export async function attachTransitions(
         "glide: this browser does not send clicks into HTML-in-Canvas, so interactive slides show as plain DOM while idle.",
       );
     }
-    parks = deck.slides.map(
+    parks = glide.slides.map(
       (s) => s.gpu === undefined && needsPlainDom(s.html + (s.htmlRight ?? ""), hic, hitTest),
     );
   }
-  deck.setPlainDom(isPlain);
+  glide.setPlainDom(isPlain);
   const first = stage.firstElementChild;
-  if (first && isPlain(deck.current)) {
-    deck.domLayer.replaceChildren(first);
-    deck.domLayer.classList.add("active");
+  if (first && isPlain(glide.current)) {
+    glide.domLayer.replaceChildren(first);
+    glide.domLayer.classList.add("active");
   }
 
   /** Move the idle slide to the plain-DOM layer, above the GPU output. */
@@ -218,8 +218,8 @@ export async function attachTransitions(
     if (!section || id !== seq) {
       return;
     }
-    moveNode(deck.domLayer, section);
-    deck.domLayer.classList.add("active");
+    moveNode(glide.domLayer, section);
+    glide.domLayer.classList.add("active");
   }
 
   /**
@@ -229,17 +229,17 @@ export async function attachTransitions(
    * The next mount clears that layer.
    */
   async function unpark(): Promise<void> {
-    const parked = deck.domLayer.querySelector<HTMLElement>(":scope > section:not([data-glide-clone])");
+    const parked = glide.domLayer.querySelector<HTMLElement>(":scope > section:not([data-glide-clone])");
     if (!parked || !parksIdle(Number(parked.dataset.index))) {
       return;
     }
     // In a rAF after the page's own, so WebGL canvases still hold their frame.
     await nextFrame();
-    if (parked.parentElement !== deck.domLayer) {
+    if (parked.parentElement !== glide.domLayer) {
       return;
     }
     const copy = staticClone(parked, isCrossOrigin);
-    deck.domLayer.appendChild(copy.el);
+    glide.domLayer.appendChild(copy.el);
     copy.restoreScroll();
     moveNode(stage, parked);
     onMounted();
@@ -265,7 +265,7 @@ export async function attachTransitions(
       }
     }
   };
-  deck.el.addEventListener("click", onLinkClick, true);
+  glide.el.addEventListener("click", onLinkClick, true);
 
   // Re-capture every frame while the slide moves: `live` slides, slides with
   // video / canvas / iframe / GIF / SMIL, running CSS animations, and for a
@@ -294,7 +294,7 @@ export async function attachTransitions(
   const pump = () => {
     pumpRaf = requestAnimationFrame(pump);
     const section = stage.firstElementChild as HTMLElement | null;
-    if (section && (performance.now() < kickUntil || wantsFrames(section, deck, hic))) {
+    if (section && (performance.now() < kickUntil || wantsFrames(section, glide, hic))) {
       void recapture();
     }
   };
@@ -307,7 +307,7 @@ export async function attachTransitions(
       pumpRaf = requestAnimationFrame(pump);
     }
   });
-  io.observe(deck.el);
+  io.observe(glide.el);
 
   // Re-capture when late content (images, fonts) lands.
   function onMounted(): void {
@@ -338,10 +338,10 @@ export async function attachTransitions(
   void recapture();
 
   let seq = 0;
-  deck.setSwapHandler(async (ctx) => {
+  glide.setSwapHandler(async (ctx) => {
     const id = ++seq;
-    const leaving = deck.slides[ctx.from];
-    const entering = deck.slides[ctx.to];
+    const leaving = glide.slides[ctx.from];
+    const entering = glide.slides[ctx.to];
     // Forward: the entering slide's transition. Back: the leaving slide's back
     // transition, else its forward one in reverse.
     const back = ctx.direction === -1;
@@ -438,7 +438,7 @@ export async function attachTransitions(
     // Bump only here: a parked slide's swap must still park it after an instant step.
     const id = ++seq;
 
-    const { t, duration } = stepTransition(deck, ctx.els);
+    const { t, duration } = stepTransition(glide, ctx.els);
     let resolved = resolveTransition(t, local);
     if (!resolved || duration <= 0) {
       return instant();
@@ -474,7 +474,7 @@ export async function attachTransitions(
       park(id);
     }
   }
-  deck.setStepHandler(onStep);
+  glide.setStepHandler(onStep);
 
   return {
     destroy() {
@@ -482,13 +482,13 @@ export async function attachTransitions(
       stage.removeEventListener("scroll", onScroll, true);
       cancelAnimationFrame(pumpRaf);
       io.disconnect();
-      deck.el.removeEventListener("click", onLinkClick, true);
+      glide.el.removeEventListener("click", onLinkClick, true);
       for (const t of KICK_EVENTS) {
         stage.removeEventListener(t, kick, true);
       }
-      deck.setSwapHandler(null);
-      deck.setStepHandler(null);
-      deck.setPlainDom(null);
+      glide.setSwapHandler(null);
+      glide.setStepHandler(null);
+      glide.setPlainDom(null);
       transition.destroy();
       vfx.destroy();
     },
