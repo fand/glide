@@ -61,8 +61,11 @@ export type SwapContext = {
    * Replace the stage content with slide `to` and return its section.
    * Does nothing (returns the mounted section) if another navigation already
    * moved past `to`.
+   * `duration` (seconds) goes to `--glide-duration` on `#glide` right before
+   * the insert, so CSS that reacts to the new slide can match the
+   * transition. Pass the duration that will really play; 0 for a cut.
    */
-  mount: () => HTMLElement;
+  mount: (duration?: number) => HTMLElement;
   /** Skip the transition (seek bar drag). */
   cut?: boolean;
 };
@@ -519,6 +522,11 @@ const goneScope = { mount: () => () => {}, waitFor: () => {} };
 (globalThis as { __glideScope?: (id: number) => unknown }).__glideScope = (id) =>
   scopes.get(id) ?? goneScope;
 
+/** Set `--glide-duration` in seconds, rounded to ms so float noise (0.30000000000000004) stays out. */
+function setDuration(glide: HTMLElement, seconds: number): void {
+  glide.style.setProperty("--glide-duration", `${seconds > 0 ? Number(seconds.toFixed(3)) : 0}s`);
+}
+
 export function run(md: string, opts: RunOpts = {}): Deck {
   const { meta, slides, stepDefaults } = parse(md);
   const root = opts.root ?? document.body;
@@ -610,6 +618,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   const embed = opts.embed ?? new URLSearchParams(location.search).has("embed");
   const glide = el("div", { id: "glide", class: `theme-${deckTheme}` });
   glide.classList.toggle("embed", embed);
+  // Set from the start, so `var(--glide-duration)` needs no fallback.
+  setDuration(glide, 0);
   const stage = el("div", { id: "stage" });
   const domLayer = el("div", { id: "stage-dom" });
   const overlay = el("div", { id: "overlay", class: `theme-${deckTheme}` });
@@ -990,6 +1000,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
   function settle(to: number, direction: Direction): void {
     const from = lastChanged;
     lastChanged = to;
+    // No newer swap is running (this is the latest navigation), so nothing it set is lost.
+    setDuration(glide, 0);
     events.emit("change", { from, to, direction: to === from ? direction : to > from ? 1 : -1, step });
   }
 
@@ -1024,7 +1036,17 @@ export function run(md: string, opts: RunOpts = {}): Deck {
       direction,
       stage,
       current: mounted,
-      mount: () => (current === to ? mountSlide(to) : (mounted as HTMLElement)),
+      mount: (duration = 0) => {
+        if (current !== to) {
+          return mounted as HTMLElement;
+        }
+        // A stale swap that still lands on `to` (A → B → A → B) leaves the
+        // variable to the latest one, which may already be animating or settled.
+        if (id === goSeq) {
+          setDuration(glide, duration);
+        }
+        return mountSlide(to);
+      },
       cut,
     };
     const handler = swap;

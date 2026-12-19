@@ -11,6 +11,12 @@ export type Hook = {
    * that clears it, unless a newer `set()` replaced it.
    */
   set(fn: OnAnimate): () => void;
+  /**
+   * The duration of the run that took `fn` in `start()`, or null if no run
+   * did (it cut: reduced motion, a failed load or wrap, a newer run).
+   * vfx-js calls `start()` before the mount, so the mount can read it.
+   */
+  started(fn: OnAnimate): number | null;
 };
 
 type AnyCtor = new (...args: any[]) => Transition;
@@ -24,6 +30,7 @@ type AnyCtor = new (...args: any[]) => Transition;
  */
 export function createHook(): Hook {
   let slot: OnAnimate | null = null;
+  const durations = new WeakMap<OnAnimate, number>();
   const cache = new WeakMap<TransitionClass<any>, TransitionClass<any>>();
 
   function hooked<C extends TransitionClass<any>>(cls: C): C {
@@ -37,6 +44,9 @@ export function createHook(): Hook {
           super.start?.(run);
           this.#onAnimate = slot;
           this.#duration = run.duration;
+          if (slot) {
+            durations.set(slot, run.duration);
+          }
         }
         update(ctx: TransitionEffectContext): void {
           const fn = this.#onAnimate;
@@ -63,6 +73,9 @@ export function createHook(): Hook {
           slot = null;
         }
       };
+    },
+    started(fn) {
+      return durations.get(fn) ?? null;
     },
   };
 }
