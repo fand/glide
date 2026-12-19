@@ -1,6 +1,6 @@
 # `deck.mount(selector, fn)`
 
-Status: plan (2026-12-17).
+Status: done (2026-12-18). Checked in Chrome with HTML-in-Canvas; the fallback is not checked.
 
 One API to set up an element when its slide mounts and clean it up when the
 slide unmounts. It replaces `glide:mount`, `glide:unmount`,
