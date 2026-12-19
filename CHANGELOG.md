@@ -15,6 +15,7 @@ glide v2 is a rewrite as a plain web app.
 - `deck.ready`: a promise (plus `#glide[data-ready]` and `<html data-glide-ready>`) for when the first screen is complete: css, fonts, the first slide's media, deck scripts (async ones included) and the GPU stage. `glide pdf` waits for it, so it now waits for async deck scripts. `deck.waitFor(promise)` holds it for a script's own work, e.g. an effect drawn inside `deck.mount`.
 - Deck events: `deck.on(name, fn)` with `transition` (the animation starts, with its duration and ease), `change` (the new slide is the only one shown) and `step`. `deck.currentSlide` is the `<section>` on screen.
 - `<!-- class: a b -->` adds classes to a slide's `<section>` (live and print), so the deck's CSS can style one slide, or the overlay with `#glide:has(.slide.a)`.
+- `--glide-duration` on `#glide`: the duration of the transition about to play, set right before the new slide is inserted (`0s` for a cut), and back to `0s` at `change`. CSS outside the slide can fade in step with the transition, with no script.
 - `deck.mount(selector, fn)`: set up matching elements each time a slide mounts (the slide on screen included) and clean up when it unmounts.
 - Embed mode: `?embed` shows a control bar (prev / next, counter, fullscreen, open in a new tab) for decks in an iframe, and starts the GPU stage on the first hover or input.
 - Seek bar: click the page counter to show a slider that jumps between slides (a cut, hidden slides skipped). Style it with `--seek-*` custom properties or plain `.seek-bar` rules; `seekBar: false` turns it off.

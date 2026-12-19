@@ -7,7 +7,7 @@ import { parseStep } from "./steps.ts";
 import { expandTransition } from "./parse.ts";
 import { resolveTransition, type ResolvedTransition, type TransitionMap } from "./transitions/index.ts";
 import { Region, regionRects, type ShaderClass } from "./transitions/region.ts";
-import { createHook } from "./transitions/hooked.ts";
+import { createHook, type OnAnimate } from "./transitions/hooked.ts";
 
 export type Transitions = { destroy(): void };
 
@@ -379,7 +379,7 @@ export async function attachTransitions(
     }
     const reverse = back && !leaving.transitionBack;
     // Set right before `run()`, in the same task, so an older run can't take it.
-    const clearHook = hook.set((ease, d) =>
+    const onAnimate: OnAnimate = (ease, d) =>
       emit("transition", {
         from: ctx.from,
         to: ctx.to,
@@ -388,12 +388,14 @@ export async function attachTransitions(
         duration: d,
         ease: t.ease ?? ease,
         reverse,
-      }),
-    );
+      });
+    const clearHook = hook.set(onAnimate);
     try {
       await transition.run(
         () => {
-          ctx.mount();
+          // The duration the run took in `start()`: 0 when vfx-js cuts
+          // instead (reduced motion, a failed wrap or snapshot, a newer run).
+          ctx.mount(hook.started(onAnimate) ?? 0);
           onMounted();
         },
         {
