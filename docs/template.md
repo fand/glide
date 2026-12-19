@@ -189,15 +189,40 @@ Local files the template loads are copied like `css:` and `script:` files:
 - `src` / `href` / `poster` / `data` of `img`, `video`, `audio`, `source`, `track`, `script`, `iframe`, `embed`, `object`, `link`.
 - A file inside the md's folder keeps its path (`./js/app.js` → `out/js/app.js`), so relative imports between your files keep working. A file outside it goes to `assets/` and the URL is rewritten.
 - `<a href>` is a link, not a file the page loads, so it is not copied.
-- URLs inside inline `<style>` or `<script>`, CSS `url()` in an external stylesheet, and `import` in a module are not followed. Reference those files from the template or the markdown, or keep them next to the md by hand.
+- Files that scripts import are copied too. See [Files a script imports](#files-a-script-imports).
+- Other URLs inside inline `<style>` or `<script>` and CSS `url()` in an external stylesheet are not followed. Reference those files from the template or the markdown, or keep them next to the md by hand.
 
 ### Files a script imports
 
-`glide build` copies the scripts you name (`script:` in the frontmatter, `<script src>` in the template), not the files they `import`. The dev server serves the whole folder, so a deck can work in `glide slide.md` and miss files after `glide build`. Pick one:
+`glide build` reads these scripts and copies the local files they import:
 
-- List every file under `script:`. Files inside the md's folder keep their paths, so imports between them still work.
-- Bundle them into one file before `glide build` and name that file, e.g. `esbuild main.mjs --bundle --format=esm --outfile=deck.mjs`.
-- Import from a URL. An import map in the template gives it a short name:
+- `script:` files in the frontmatter.
+- `<script src>` in the template.
+- Inline `<script type="module">` in the template and in the slides. Their imports resolve against the page, i.e. the md's folder.
+
+In each script it follows:
+
+- `import … from "./x.mjs"`, `import "./x.mjs"` and `export … from "./x.mjs"`.
+- `import("./x.mjs")` with a string literal.
+- `new URL("./x.png", import.meta.url)` with a string literal. The file is copied whatever its type (image, JSON, wasm). It is read for more imports only if it is `.js` / `.mjs`, e.g. a worker.
+
+Imported files are read in turn, so the whole tree is copied. A path must start with `./`, `../` or `/` (`/` is the md's folder, like in the dev server). `?query` and `#hash` are ignored for the file path. These are skipped:
+
+- Bare names (`three`) and URLs (`https:`, `data:`, `//cdn…`).
+- `import(name)` with a variable, or a template literal with `${}`.
+
+A file inside the md's folder keeps its path in `out/`, so the import works with no change. Other cases print a warning:
+
+- A file outside the md's folder is not copied: the import would need a rewrite. Move the file into the md's folder.
+- A missing file.
+- A script glide cannot parse is copied, but its imports are not followed.
+- A file that goes to `assets/` (a `<script src>` in a slide, or a script outside the md's folder) cannot use relative imports: they would not resolve from `assets/`. Move it into the md's folder and list it under `script:`.
+
+Still not followed: page-relative `fetch("./x")`, CSS `url()` in stylesheets, and local targets of an import map. Reference those files from the markdown or the template, or keep them next to the md by hand.
+
+To ship one file instead, bundle before `glide build` and name the bundle, e.g. `esbuild main.mjs --bundle --format=esm --outfile=deck.mjs`.
+
+An import map in the template gives a URL import a short name:
 
 ```html
 <head>
@@ -208,7 +233,7 @@ Local files the template loads are copied like `css:` and `script:` files:
 </head>
 ```
 
-Put the import map in `<head>`, so it comes before any module. glide does not read it: a local file it points to is not copied either.
+Put the import map in `<head>`, so it comes before any module. glide does not read it: a local file it points to is not copied.
 
 ## Paths
 

@@ -257,7 +257,7 @@ template: ./page.html
 - Both placeholders are required, once each, outside comments. Otherwise `glide build` / `glide pdf` stop with an error, and `glide` shows it in the page until the file is fixed.
 - `<html lang>` in the template wins over `lang:`.
 - URLs in the template resolve against the page, i.e. the md's folder, not the template's. Keeping the template next to the md avoids surprises.
-- `glide build` copies local files the template loads (`src` / `href` of `img`, `script`, `link`, ...) with the same rules as `css:`. URLs inside inline `<style>` or `<script>` are not followed.
+- `glide build` copies local files the template loads (`src` / `href` of `img`, `script`, `link`, ...) with the same rules as `css:`, plus the files its scripts import. Other URLs inside inline `<style>` or `<script>` are not followed.
 - `glide` reloads when the template changes.
 - Template scripts also run in print mode (`?print`, `glide pdf`). Check `document.documentElement.classList.contains("glide-print")` or the `print` URL param to skip.
 - `run()` from the library does not read `template:`; you write the page yourself there.
@@ -408,7 +408,7 @@ script:
 - If the default export returns a promise (an `async` function), the next script and [`deck.ready`](#ready) wait for it. Use it for set-up that must be done before the deck counts as ready, e.g. a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
 - For work that starts later (e.g. inside `deck.mount`), use [`deck.waitFor(promise)`](#ready).
 - Module scripts do not load on `file://`. Serve the folder over http.
-- `glide build` copies them like `css:`. It does not follow `import`, so the files a script imports are not copied. See [Files a script imports](docs/template.md#files-a-script-imports).
+- `glide build` copies them like `css:`, plus the local files they import (`import`, `import()`, `new URL(…, import.meta.url)`). Only files inside the md's folder are copied. See [Files a script imports](docs/template.md#files-a-script-imports) for the rules.
 
 #### Set-up and clean-up
 

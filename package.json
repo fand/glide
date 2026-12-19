@@ -39,6 +39,7 @@
     "@vfx-js/core": "^1.7.0",
     "@vfx-js/transitions": "^0.1.3",
     "chokidar": "^4.0.3",
+    "es-module-lexer": "^3.0.6",
     "highlight.js": "^11.12.0",
     "marked": "^18.1.2"
   },
