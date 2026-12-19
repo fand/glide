@@ -1,6 +1,6 @@
 # `--glide-duration`
 
-Status: plan (2026-12-19).
+Status: done (2026-12-19). Checked in Chrome with HTML-in-Canvas; the fallback is not checked.
 
 Give CSS the duration of the slide transition, so a deck can fade things
 outside the slide (the section label, a frame) in step with it, with no deck
