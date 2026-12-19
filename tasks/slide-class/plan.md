@@ -54,18 +54,21 @@ the start of the transition. The fade is whatever the CSS says
 
 ## To check first (step 1)
 
-glide sometimes shows a still copy of a slide (`[data-glide-clone]`) in
-`#stage-dom`, next to the real one, while a parked slide moves back into the
-GPU stage. The copy has the slide's classes. Find out, in `stage.ts`, how long
-the copy stays and of which slide it is:
+Checked: the still copy (`[data-glide-clone]`) is only ever a copy of the
+mounted slide, so the plain `:has(.slide.x)` recipe is right. No code change.
 
-- If it is only ever a copy of the slide that is also mounted, or it is gone
-  before the next slide mounts: the plain `:has(.slide.x)` recipe is right.
-- If a copy of the old slide can stay while the new slide is mounted: the
-  recipe would flip late. Then either remove the copy's classes that came from
-  `class:` (not `layout-*` / `theme-*`, the copy needs those to look right),
-  or document `:not([data-glide-clone])`. Prefer whichever keeps the documented
-  recipe free of glide internals; say which and why.
+- Made only in `unpark()` (`stage.ts` 231-247), only on the animated swap
+  path (line 376), before `transition.run`. It copies the parked section in
+  `#stage-dom`, which `park()` (216-223) or `mountSlide` put there: always
+  the mounted slide.
+- Removed only by `mountSlide` (`deck.ts` 778-779): both branches clear
+  `#stage-dom` in the same call that puts the new section in. No frame
+  between.
+- Cut / no transition (365-373): no `unpark`, no copy.
+- Fast keys: a stale swap's `ctx.mount()` does not mount (`deck.ts` 1025), so
+  the copy stays, but `mounted` is still that same slide. The newest swap's
+  mount clears it. Back to the old slide builds a new section and clears it too.
+- Steps: no copy. A parked slide's step is instant (`stage.ts` 431).
 
 ## Steps
 

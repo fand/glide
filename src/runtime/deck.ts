@@ -567,6 +567,8 @@ export function run(md: string, opts: RunOpts = {}): Deck {
     if (s.section !== undefined) {
       section.dataset.section = s.section;
     }
+    // The parser splits on whitespace, so every name is one `classList` accepts.
+    section.classList.add(...s.classes);
     if (r.htmlRight !== undefined) {
       const l = el("div", { class: "col" });
       const rr = el("div", { class: "col" });
