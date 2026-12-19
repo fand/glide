@@ -40,6 +40,8 @@ export type Slide = {
   hidden?: boolean;
   /** Section name from `<!-- section: ... -->`. Later slides keep it until the next one. */
   section?: string;
+  /** Classes from `<!-- class: a b -->`, added to the section after glide's own. This slide only. */
+  classes: string[];
   data: Record<string, string | true>;
 };
 
@@ -205,6 +207,7 @@ export function parse(md: string): ParsedDeck {
       durationBack: DEFAULT_DURATION,
       layout: meta.layout ?? "normal",
       theme: undefined,
+      classes: [],
       data: {},
     };
 
@@ -251,6 +254,9 @@ export function parse(md: string): ParsedDeck {
         case "section":
           // `<!-- section -->` with no name clears it.
           section = str || undefined;
+          break;
+        case "class":
+          slide.classes = str.split(/\s+/).filter((c) => c !== "");
           break;
         default:
           slide.data[key] = value;

@@ -339,6 +339,36 @@ test("section carries over to later slides", () => {
   assert.deepEqual(slides[1].data, {});
 });
 
+test("class directive", () => {
+  const md = [
+    "<!-- class: wide -->",
+    "# A",
+    "---",
+    "<!-- class: no-label wide -->",
+    "# B",
+    "---",
+    "<!-- class:   a \t b  -->",
+    "# C",
+    "---",
+    "# D",
+    "---",
+    "<!-- class -->",
+    "# E",
+    "---",
+    "<!-- class: a -->",
+    "<!-- class: b c -->",
+    "# F",
+  ].join("\n");
+  const { slides } = parse(md);
+  assert.deepEqual(
+    slides.map((s) => s.classes),
+    [["wide"], ["no-label", "wide"], ["a", "b"], [], [], ["b", "c"]],
+  );
+  for (const s of slides) {
+    assert.equal("class" in s.data, false);
+  }
+});
+
 test("script frontmatter: scalar and list", () => {
   assert.deepEqual(parseFrontmatter("---\nscript: ./bg.js\n---\n").meta.scripts, ["./bg.js"]);
   const { meta } = parseFrontmatter(
