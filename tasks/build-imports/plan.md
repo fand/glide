@@ -1,6 +1,6 @@
 # `glide build` follows imports
 
-Status: plan (2026-12-19).
+Status: done (2026-12-19). Checked by building fec2026 and serving the output.
 
 `glide build` copies the scripts a deck names, not the files they import. The
 dev server serves the whole folder, so a deck works in `glide slide.md` and
