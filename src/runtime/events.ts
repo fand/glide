@@ -1,5 +1,5 @@
 /**
- * A small typed emitter for `deck.on()`. `Events` maps each event name to its
+ * A small typed emitter for `glide.on()`. `Events` maps each event name to its
  * detail type.
  */
 

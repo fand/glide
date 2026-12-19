@@ -1,6 +1,6 @@
 /**
- * Drives wait.md in headless Chrome and checks `deck.waitFor()`: a deck script
- * and the first slide's inline script each hold `deck.ready` until the test
+ * Drives wait.md in headless Chrome and checks `glide.waitFor()`: a deck script
+ * and the first slide's inline script each hold `glide.ready` until the test
  * releases their promise. Needs `pnpm build` and Chrome.
  */
 import { test } from "node:test";

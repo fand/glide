@@ -13,7 +13,7 @@
       import { run } from "/src/runtime/index.ts";
 
       const md = await fetch("/examples/demo.md").then((r) => r.text());
-      window.deck = run(md, { baseUrl: "/examples/" });
+      window.glide = run(md, { baseUrl: "/examples/" });
     </script>
   </body>
 </html>
