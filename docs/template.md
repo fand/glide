@@ -131,7 +131,7 @@ To track slide views, call `glide.on("change", ...)` in a script below `#glide-r
 
 ### Loading screen
 
-A cover above `#glide-root` shows from the first paint and hides the deck until [`glide.ready`](../README.md#ready) resolves: styles, fonts, the first slide's media, the deck scripts and the GPU stage.
+A cover above `#glide-root` shows from the first paint and hides the deck until [`glide.ready`](../README.md#ready) resolves: styles, fonts, the first slide's media, the deck scripts, the GPU stage and the promises given to `glide.waitFor`.
 
 ```html
 <body>
@@ -153,7 +153,7 @@ A cover above `#glide-root` shows from the first paint and hides the deck until 
 
 Keep the cover out of print and PDF: see [Print and PDF](#print-and-pdf).
 
-If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up), make its default export `async`: `glide.ready` waits for it.
+If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up), make its default export `async`: `glide.ready` waits for it. For work that starts later (e.g. inside `deck.mount`), call [`deck.waitFor(promise)`](../README.md#ready).
 
 ### Run code once the deck exists
 

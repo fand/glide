@@ -514,8 +514,8 @@ let scopeSeq = 0;
  * the deck's entries.
  */
 const scopes = new Map<number, Deck>();
-/** For an id no deck knows (its deck is destroyed): `mount` does nothing. */
-const goneScope = { mount: () => () => {} };
+/** For an id no deck knows (its deck is destroyed): `mount` and `waitFor` do nothing. */
+const goneScope = { mount: () => () => {}, waitFor: () => {} };
 (globalThis as { __glideScope?: (id: number) => unknown }).__glideScope = (id) =>
   scopes.get(id) ?? goneScope;
 

@@ -41,7 +41,8 @@ export function createReady(frame: Frame = nextFrame): ReadyState {
 
   const add = (w: Promise<unknown>) => {
     if (state === "pending") {
-      queue.push(w);
+      // Handle it now: it may reject before the next pass awaits it.
+      queue.push(Promise.resolve(w).catch(() => {}));
     }
   };
 
