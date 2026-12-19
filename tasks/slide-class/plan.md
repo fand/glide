@@ -1,6 +1,6 @@
 # `<!-- class: a b c -->`
 
-Status: plan (2026-12-19).
+Status: done (2026-12-19). Checked in Chrome with HTML-in-Canvas; the fallback is not checked.
 
 Let the markdown add classes to a slide's `<section>`, so a deck's CSS can
 style single slides, and style things outside the slide (the footer label, a
