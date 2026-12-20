@@ -292,7 +292,7 @@ body {
   --seek-height: 1.6rem;
   position: absolute;
   left: 1rem;
-  /* glide.ts sets --seek-right and --seek-center from the counter's box. */
+  /* overlay.ts sets --seek-right and --seek-center from the counter's box. */
   right: calc(var(--seek-right, 4rem) + 0.4rem);
   bottom: calc(var(--seek-center, 1.2rem) - var(--seek-height) / 2);
   height: var(--seek-height);
@@ -463,7 +463,7 @@ body {
 }
 
 /* Print view (`?print`, or while printing): slides stacked as fixed-size pages.
-   Page size and root font size come from a style set by glide.ts. */
+   Page size and root font size come from a style set by print.ts. */
 
 html.glide-print {
   print-color-adjust: exact;
