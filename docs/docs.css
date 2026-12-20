@@ -340,6 +340,10 @@ html:root:has(#glide.embed) {
   font-size: 13px;
 }
 
+#docs-nav .pages li.sub a {
+  padding-left: 45px;
+}
+
 #docs-nav .pages li:last-child a {
   margin-bottom: 10px;
 }
@@ -504,4 +508,21 @@ html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop, #docs-veil),
   #docs-nav, #docs-menu, #docs-backdrop, #docs-veil {
     display: none;
   }
+}
+
+/* API tables: break names and types only at spaces, never mid-word. */
+#glide .slide td code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+#glide .slide td:first-child code {
+  white-space: nowrap;
+}
+#glide .slide td a code {
+  color: var(--link);
+}
+
+/* API pages scroll, so do not shrink their code to fit. */
+#glide .slide.api pre code.hljs {
+  font-size: .76rem;
 }

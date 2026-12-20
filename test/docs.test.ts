@@ -9,6 +9,12 @@ import { fileURLToPath } from "node:url";
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const md = fileURLToPath(new URL("../docs/index.md", import.meta.url));
 
+test("API reference in docs/index.md matches the source", () => {
+  const gen = fileURLToPath(new URL("../scripts/gen-api.ts", import.meta.url));
+  const r = spawnSync(process.execPath, ["--experimental-strip-types", gen, "--check"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+});
+
 test("glide build docs/index.md", { skip: !fs.existsSync(cli) ? "run pnpm build first" : false }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "glide-docs-"));
   const r = spawnSync(process.execPath, [cli, "build", "-o", out, md], { encoding: "utf8" });

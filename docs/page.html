@@ -76,7 +76,8 @@
           if (!text) return;
           const a = el("a", { href: `#${i + 1}`, textContent: text });
           a.dataset.slide = i;
-          const li = el("li");
+          // `<!-- nav: sub -->`: one level down, under the page above.
+          const li = el("li", { className: s.data.nav === "sub" ? "sub" : "" });
           li.append(a);
           sec.list.append(li);
           sec.pages.push([i, a]);

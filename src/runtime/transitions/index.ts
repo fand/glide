@@ -124,6 +124,21 @@ const ALIASES = new Map<string, string>([
   ["slide", "swipe"],
 ]);
 
+/**
+ * Add a transition for every deck on the page. A def with the name of a
+ * built-in replaces it. Call it before `run()`.
+ *
+ * @param def The transition.
+ * @param aliases Other names for it.
+ * @example
+ * ```js
+ * import { registerTransition, run } from "@fand/glide";
+ * import { Glitch } from "@vfx-js/transitions";
+ *
+ * registerTransition({ name: "my_glitch", load: async () => Glitch });
+ * run(md); // <!-- transition: my_glitch -->
+ * ```
+ */
 export function registerTransition(def: TransitionDef, aliases: string[] = []): void {
   REGISTRY.set(def.name, def);
   for (const a of aliases) {

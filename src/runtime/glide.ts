@@ -26,6 +26,7 @@ import type {
   SwapHandler,
 } from "./types.ts";
 
+/** Theme when neither `RunOpts.theme` nor the frontmatter sets one. */
 export const DEFAULT_THEME = "mocha";
 
 const STYLE_ID = "glide-style";
@@ -45,6 +46,21 @@ function setDuration(glideEl: HTMLElement, seconds: number): void {
   glideEl.style.setProperty("--glide-duration", `${seconds > 0 ? Number(seconds.toFixed(3)) : 0}s`);
 }
 
+/**
+ * Parse `md` and show it as a deck in `opts.root`.
+ *
+ * @param md Markdown source, with frontmatter.
+ * @param opts Options. They beat the frontmatter.
+ * @example
+ * ```js
+ * import { run } from "@fand/glide";
+ *
+ * const md = await (await fetch("./slide.md")).text();
+ * const glide = run(md, { theme: "mocha", baseUrl: "./" });
+ * await glide.ready;
+ * glide.on("change", ({ from, to }) => console.log(from, "->", to));
+ * ```
+ */
 export function run(md: string, opts: RunOpts = {}): Glide {
   const { meta, slides, stepDefaults } = parse(md);
   const root = opts.root ?? document.body;
