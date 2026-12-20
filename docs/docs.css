@@ -340,6 +340,10 @@ html:root:has(#glide.embed) {
   font-size: 13px;
 }
 
+#docs-nav .pages li.sub a {
+  padding-left: 45px;
+}
+
 #docs-nav .pages li:last-child a {
   margin-bottom: 10px;
 }

@@ -20,39 +20,37 @@ const END = "<!-- END API REFERENCE -->";
 
 type Page = {
   title: string;
+  /** Exported names, or `Glide.name` for a method of the glide object. */
   items: string[];
-  /** For `Glide`: put these method groups on their own pages, after the table. */
-  methods?: { title: string; names: string[] }[];
+  /** Show the page one level down in the menu, under the last page without `sub`. */
+  sub?: boolean;
 };
 
+// Pages by use case. A page without `sub` starts a group in the menu.
 const PAGES: Page[] = [
   { title: "run()", items: ["run"] },
-  { title: "RunOpts", items: ["RunOpts"] },
+  { title: "RunOpts", items: ["RunOpts"], sub: true },
+
+  { title: "Glide", items: ["Glide"] },
+  { title: "Navigation", items: ["Glide.next", "Glide.prev", "Glide.goto"], sub: true },
+  { title: "Events", items: ["Glide.on", "GlideEvents"], sub: true },
+  { title: "Event details", items: ["TransitionDetail", "ChangeDetail", "StepDetail", "Direction"], sub: true },
+  { title: "Mounting", items: ["Glide.mount", "MountContext"], sub: true },
+  { title: "Lifecycle", items: ["Glide.waitFor", "Glide.destroy", "GlideScript"], sub: true },
+
+  { title: "Transitions", items: ["registerTransition", "TransitionDef", "TransitionParams"] },
   {
-    title: "The glide object",
-    items: ["Glide"],
-    methods: [
-      { title: "glide.on()", names: ["on"] },
-      { title: "glide.mount()", names: ["mount"] },
-      { title: "glide.waitFor()", names: ["waitFor"] },
-      { title: "Navigation", names: ["next", "prev", "goto"] },
-      { title: "glide.destroy()", names: ["destroy"] },
-      { title: "Hooks for transitions", names: ["setSwapHandler", "setStepHandler", "setPlainDom"] },
-    ],
+    title: "Swap handler",
+    items: ["Glide.setSwapHandler", "SwapHandler", "SwapContext", "Glide.setPlainDom"],
+    sub: true,
   },
-  { title: "Events", items: ["GlideEvents"] },
-  { title: "TransitionDetail", items: ["TransitionDetail"] },
-  { title: "ChangeDetail, StepDetail", items: ["ChangeDetail", "StepDetail", "Direction"] },
-  { title: "Scripts", items: ["GlideScript", "MountContext"] },
-  { title: "registerTransition()", items: ["registerTransition"] },
-  { title: "TransitionDef", items: ["TransitionDef", "TransitionParams"] },
-  { title: "SwapHandler", items: ["SwapHandler", "SwapContext"] },
-  { title: "StepHandler", items: ["StepHandler", "StepContext"] },
-  { title: "parse()", items: ["parse"] },
-  { title: "ParsedDeck", items: ["ParsedDeck", "StepDefaults"] },
-  { title: "Slide", items: ["Slide"] },
-  { title: "Frontmatter", items: ["Frontmatter"] },
-  { title: "Transition", items: ["Transition", "Layout", "HeaderItem", "PrintSize"] },
+  { title: "Step handler", items: ["Glide.setStepHandler", "StepHandler", "StepContext"], sub: true },
+
+  { title: "parse()", items: ["parse", "ParsedDeck", "StepDefaults"] },
+  { title: "Slide", items: ["Slide"], sub: true },
+  { title: "Frontmatter", items: ["Frontmatter"], sub: true },
+  { title: "Other types", items: ["Transition", "Layout", "HeaderItem", "PrintSize"], sub: true },
+
   {
     title: "Constants",
     items: [
@@ -244,28 +242,41 @@ function renderFunction(name: string, decl: ts.FunctionDeclaration): string[] {
   return [...out, ...examples(doc)];
 }
 
-function renderMethods(owner: string, members: Member[]): string[] {
-  const out: string[] = [];
-  for (const m of members) {
-    if (out.length > 0) {
-      out.push("");
-    }
-    if (members.length > 1) {
-      out.push(`### glide.${m.name}()`, "");
-    }
-    out.push("```ts", m.sig, "```", "", escapeText(m.doc.text), ...examples(m.doc));
+const METHOD = "Glide.";
+
+/** Methods of the glide object, by name. */
+function glideMethods(): Map<string, Member> {
+  const decl = exportsByName.get("Glide");
+  const all = decl && ts.isTypeAliasDeclaration(decl) ? membersOf(decl.type, "Glide") : [];
+  return new Map(all.filter((m) => m.method).map((m) => [m.name, m]));
+}
+const methods = glideMethods();
+
+/** The heading of an item: `run()`, `glide.on()`, `Slide`. */
+function label(name: string): string {
+  if (name.startsWith(METHOD)) {
+    return `glide.${name.slice(METHOD.length)}()`;
   }
-  return out;
+  const decl = exportsByName.get(name);
+  return decl && ts.isFunctionDeclaration(decl) ? `${name}()` : name;
 }
 
 /** Lines of one item; `heading` is set when the page has more than one. */
 function renderItem(name: string, heading: boolean): string[] {
+  const out = heading ? [`### ${label(name)}`, ""] : [];
+  if (name.startsWith(METHOD)) {
+    const m = methods.get(name.slice(METHOD.length));
+    if (!m) {
+      errors.add(`no such method: ${name}`);
+      return [];
+    }
+    return [...out, "```ts", m.sig, "```", "", escapeText(m.doc.text), ...examples(m.doc)];
+  }
   const decl = exportsByName.get(name);
   if (!decl) {
     errors.add(`not exported from src/runtime/index.ts: ${name}`);
     return [];
   }
-  const out = heading ? [`### ${name}`, ""] : [];
   if (ts.isFunctionDeclaration(decl)) {
     return [...out, ...renderFunction(name, decl)];
   }
@@ -304,44 +315,26 @@ function renderConstants(names: string[]): string[] {
   return out;
 }
 
-type Slide = { title: string; body: () => string[] };
+type Slide = { title: string; sub: boolean; body: () => string[] };
 
 function slides(): Slide[] {
-  const out: Slide[] = [];
-  for (const page of PAGES) {
+  return PAGES.map((page) => {
     const consts = page.items.every((n) => {
       const d = exportsByName.get(n);
       return d && ts.isVariableDeclaration(d);
     });
-    out.push({
+    return {
       title: page.title,
+      sub: !!page.sub,
       body: () =>
         consts
           ? renderConstants(page.items)
-          : page.items.flatMap((n, i) => [...(i > 0 ? [""] : []), ...renderItem(n, page.items.length > 1 && n !== page.title)]),
-    });
-    if (!page.methods) {
-      continue;
-    }
-    const decl = exportsByName.get(page.items[0]);
-    const methods =
-      decl && ts.isTypeAliasDeclaration(decl) ? membersOf(decl.type, page.items[0]).filter((m) => m.method) : [];
-    const listed = new Set(page.methods.flatMap((g) => g.names));
-    for (const m of methods) {
-      if (!listed.has(m.name)) {
-        errors.add(`method not on a page: ${page.items[0]}.${m.name}`);
-      }
-    }
-    for (const group of page.methods) {
-      const ms = group.names.map((n) => methods.find((m) => m.name === n));
-      if (ms.some((m) => !m)) {
-        errors.add(`no such method in ${group.title}: ${group.names.join(", ")}`);
-        continue;
-      }
-      out.push({ title: group.title, body: () => renderMethods(page.items[0], ms as Member[]) });
-    }
-  }
-  return out;
+          : page.items.flatMap((n, i) => [
+              ...(i > 0 ? [""] : []),
+              ...renderItem(n, page.items.length > 1 && label(n) !== page.title),
+            ]),
+    };
+  });
 }
 
 // --- Write -----------------------------------------------------------------
@@ -360,8 +353,16 @@ for (const name of exportsByName.keys()) {
     errors.add(`export not on a page in scripts/gen-api.ts: ${name}`);
   }
 }
+for (const name of methods.keys()) {
+  if (!listed.has(METHOD + name)) {
+    errors.add(`method not on a page in scripts/gen-api.ts: ${METHOD}${name}`);
+  }
+}
 for (const page of PAGES) {
   for (const n of page.items) {
+    if (pageOf.has(n)) {
+      errors.add(`on two pages: ${n}`);
+    }
     pageOf.set(n, page.title);
   }
 }
@@ -371,8 +372,11 @@ const list = slides();
 const offset = parse(md.slice(0, b)).slides.length;
 list.forEach((s, i) => slideOf.set(s.title, offset + i + 1));
 
-const body = list.map((s) => [`## ${s.title}`, "", ...s.body()].join("\n")).join("\n\n---\n\n");
-const generated = `${BEGIN}\n\n---\n\n${body}\n\n${END}`;
+// `<!-- nav: sub -->` lands in `slide.data.nav`; docs/page.html indents those pages.
+const body = list
+  .map((s) => [...(s.sub ? ["<!-- nav: sub -->", ""] : []), `## ${s.title}`, "", ...s.body()].join("\n"))
+  .join("\n\n---\n");
+const generated = `${BEGIN}\n\n---\n${body}\n\n${END}`;
 const next = md.slice(0, b) + generated + md.slice(e + END.length);
 
 if (errors.size > 0) {

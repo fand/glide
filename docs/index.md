@@ -440,7 +440,6 @@ The rest of this section is made from the TSDoc in the source. Types come from `
 <!-- BEGIN API REFERENCE: made by `pnpm docs:api` from src/runtime. Do not edit by hand. -->
 
 ---
-
 ## run()
 
 ```ts
@@ -464,6 +463,7 @@ glide.on("change", ({ from, to }) => console.log(from, "->", to));
 ```
 
 ---
+<!-- nav: sub -->
 
 ## RunOpts
 
@@ -482,17 +482,16 @@ Options for `run()`.
 | `seekBar?` | `boolean` | Seek bar: click the page counter to show a slider that jumps between slides. Default: the `seekBar` frontmatter key, else true. |
 
 ---
-
-## The glide object
+## Glide
 
 The deck object. `run()` returns it. In a page built by the CLI it is
 `window.glide`, and slide scripts get their own `glide`.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `meta` | [`Frontmatter`](#38) | The frontmatter. |
-| `slides` | [`Slide[]`](#37) | Every slide, hidden ones too. |
-| `stepDefaults` | [`StepDefaults`](#36) | Defaults for `data-step` elements. |
+| `meta` | [`Frontmatter`](#31) | The frontmatter. |
+| `slides` | [`Slide[]`](#30) | Every slide, hidden ones too. |
+| `stepDefaults` | [`StepDefaults`](#29) | Defaults for `data-step` elements. |
 | `ready` | `Promise<void>` | Resolves once the first screen is complete: the deck css, fonts, the media of the first slide (every slide in print mode), the deck scripts (including the promises their default exports return) and the GPU stage. Then `#glide[data-ready]` and `<html data-glide-ready="1">` are set. Rejects with an AbortError if the deck is destroyed first. |
 | `current` | `number` | Index of the current slide, from 0. |
 | `currentSlide` | `HTMLElement \| null` | The mounted `<section>` of the current slide, never a clone. Inside `transition` and `change` it is the new slide. Right after `current` changes it can still be the old one, until the swap mounts the new slide. Null in print mode. |
@@ -506,67 +505,7 @@ The deck object. `run()` returns it. In a page built by the CLI it is
 | `domLayer` | `HTMLElement` | The layer that holds plain-DOM slides. |
 
 ---
-
-## glide.on()
-
-```ts
-on<K extends keyof GlideEvents>(name: K, fn: (detail: GlideEvents[K]) => void): () => void
-```
-
-Listen for a deck event. Returns a function that removes the listener.
-The first slide fires nothing (use `ready`). In print mode nothing fires.
-
-```js
-const off = glide.on("transition", ({ to, duration }) => {
-  console.log(`to slide ${to} in ${duration}s`);
-});
-off(); // stop listening
-```
-
----
-
-## glide.mount()
-
-```ts
-mount<E extends Element = HTMLElement>(
-  selector: string,
-  fn: (el: E, ctx: MountContext) => void | (() => void) | Promise<void | (() => void)>,
-): () => void
-```
-
-Call `fn` for each element matching `selector` in a slide (the
-`<section>` itself included) each time the slide mounts, and on the slide
-mounted now. The function `fn` returns runs when that slide unmounts.
-Returns a function that removes the registration and runs the cleanups of
-the elements mounted now. In a slide's inline script, `glide.mount` is
-for that mount of that slide only. Does nothing in print mode.
-
-```js
-glide.mount("video.autoplay", (video) => {
-  video.play();
-  return () => video.pause();
-});
-```
-
----
-
-## glide.waitFor()
-
-```ts
-waitFor(promise: Promise<unknown>): void
-```
-
-Hold `ready` until `promise` settles, for work glide cannot see (an effect
-drawn after the deck scripts ran). A rejection counts as settled. Does
-nothing once the deck is ready or destroyed.
-
-```js
-glide.mount("canvas.scene", (canvas) => {
-  glide.waitFor(drawScene(canvas));
-});
-```
-
----
+<!-- nav: sub -->
 
 ## Navigation
 
@@ -595,59 +534,42 @@ goto(index: number): void
 Go to slide `index` (from 0, clamped to the deck), with no steps shown.
 
 ---
-
-## glide.destroy()
-
-```ts
-destroy(): void
-```
-
-Remove the deck from the page, with its listeners, mounts and deck scripts' cleanups.
-
----
-
-## Hooks for transitions
-
-### glide.setSwapHandler()
-
-```ts
-setSwapHandler(fn: SwapHandler | null): void
-```
-
-Replace how slides swap (the transition layer uses it). `null` restores the default.
-
-### glide.setStepHandler()
-
-```ts
-setStepHandler(fn: StepHandler | null): void
-```
-
-Replace how steps show and hide. `null` restores the default.
-
-### glide.setPlainDom()
-
-```ts
-setPlainDom(fn: ((index: number) => boolean) | null): void
-```
-
-Choose which slides mount outside the GPU stage, as plain DOM above it
-(used by the transition layer for content it cannot capture).
-
----
+<!-- nav: sub -->
 
 ## Events
+
+### glide.on()
+
+```ts
+on<K extends keyof GlideEvents>(name: K, fn: (detail: GlideEvents[K]) => void): () => void
+```
+
+Listen for a deck event. Returns a function that removes the listener.
+The first slide fires nothing (use `ready`). In print mode nothing fires.
+
+```js
+const off = glide.on("transition", ({ to, duration }) => {
+  console.log(`to slide ${to} in ${duration}s`);
+});
+off(); // stop listening
+```
+
+### GlideEvents
 
 Event names for `glide.on()`, with the detail each one passes.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `transition` | [`TransitionDetail`](#28) | The animation of a slide change starts. Not on a cut. |
-| `change` | [`ChangeDetail`](#29) | The new slide is the only one shown: when the transition ends, or right away on a cut. |
-| `step` | [`StepDetail`](#29) | A step shows or hides. |
+| `transition` | [`TransitionDetail`](#23) | The animation of a slide change starts. Not on a cut. |
+| `change` | [`ChangeDetail`](#23) | The new slide is the only one shown: when the transition ends, or right away on a cut. |
+| `step` | [`StepDetail`](#23) | A step shows or hides. |
 
 ---
+<!-- nav: sub -->
 
-## TransitionDetail
+## Event details
+
+### TransitionDetail
 
 Detail of the `transition` event.
 
@@ -655,15 +577,11 @@ Detail of the `transition` event.
 | --- | --- | --- |
 | `from` | `number` | Slide index the deck leaves. |
 | `to` | `number` | Slide index the deck goes to. |
-| `direction` | [`Direction`](#29) | 1 = forward, -1 = back. |
+| `direction` | [`Direction`](#23) | 1 = forward, -1 = back. |
 | `name` | `string` | Registered name after aliases and `transitionDefs`, e.g. `swipe`. |
 | `duration` | `number` | Seconds. |
 | `ease` | `TransitionEase` | `"smoothstep"`, `"linear"`, or a function from 0..1 progress to `t` (set by a custom class). |
 | `reverse` | `boolean` | True when the transition plays backwards (back with no `back` transition). |
-
----
-
-## ChangeDetail, StepDetail
 
 ### ChangeDetail
 
@@ -673,7 +591,7 @@ Detail of the `change` event.
 | --- | --- | --- |
 | `from` | `number` | Slide index of the last `change` (the start slide before the first one). |
 | `to` | `number` | Slide index now shown. |
-| `direction` | [`Direction`](#29) | 1 = forward, -1 = back. |
+| `direction` | [`Direction`](#23) | 1 = forward, -1 = back. |
 | `step` | `number` | `glide.step` when `change` fires. A slide starts with all steps after `prev()`, else 0 (or the hash's `.S`); steps taken during the transition count. |
 
 ### StepDetail
@@ -685,7 +603,7 @@ Detail of the `step` event.
 | `slide` | `number` | Slide index. |
 | `from` | `number` | Steps shown before. |
 | `to` | `number` | Steps shown now. |
-| `direction` | [`Direction`](#29) | 1 = forward, -1 = back. |
+| `direction` | [`Direction`](#23) | 1 = forward, -1 = back. |
 
 ### Direction
 
@@ -696,18 +614,32 @@ type Direction = 1 | -1
 1 = forward, -1 = back.
 
 ---
+<!-- nav: sub -->
 
-## Scripts
+## Mounting
 
-### GlideScript
+### glide.mount()
 
 ```ts
-type GlideScript = (glide: Glide) => void | (() => void) | Promise<void | (() => void)>
+mount<E extends Element = HTMLElement>(
+  selector: string,
+  fn: (el: E, ctx: MountContext) => void | (() => void) | Promise<void | (() => void)>,
+): () => void
 ```
 
-A deck script module's default export. The returned function runs on
-`glide.destroy()`. If it returns a promise, the next script and `glide.ready`
-wait for it.
+Call `fn` for each element matching `selector` in a slide (the
+`<section>` itself included) each time the slide mounts, and on the slide
+mounted now. The function `fn` returns runs when that slide unmounts.
+Returns a function that removes the registration and runs the cleanups of
+the elements mounted now. In a slide's inline script, `glide.mount` is
+for that mount of that slide only. Does nothing in print mode.
+
+```js
+glide.mount("video.autoplay", (video) => {
+  video.play();
+  return () => video.pause();
+});
+```
 
 ### MountContext
 
@@ -719,8 +651,48 @@ What `glide.mount()` passes to its function with each element.
 | `index` | `number` | Its slide number, for `glide.slides[index]`. |
 
 ---
+<!-- nav: sub -->
 
-## registerTransition()
+## Lifecycle
+
+### glide.waitFor()
+
+```ts
+waitFor(promise: Promise<unknown>): void
+```
+
+Hold `ready` until `promise` settles, for work glide cannot see (an effect
+drawn after the deck scripts ran). A rejection counts as settled. Does
+nothing once the deck is ready or destroyed.
+
+```js
+glide.mount("canvas.scene", (canvas) => {
+  glide.waitFor(drawScene(canvas));
+});
+```
+
+### glide.destroy()
+
+```ts
+destroy(): void
+```
+
+Remove the deck from the page, with its listeners, mounts and deck scripts' cleanups.
+
+### GlideScript
+
+```ts
+type GlideScript = (glide: Glide) => void | (() => void) | Promise<void | (() => void)>
+```
+
+A deck script module's default export. The returned function runs on
+`glide.destroy()`. If it returns a promise, the next script and `glide.ready`
+wait for it.
+
+---
+## Transitions
+
+### registerTransition()
 
 ```ts
 function registerTransition(def: TransitionDef, aliases: string[] = []): void
@@ -742,9 +714,7 @@ registerTransition({ name: "my_glitch", load: async () => Glitch });
 run(md); // <!-- transition: my_glitch -->
 ```
 
----
-
-## TransitionDef
+### TransitionDef
 
 A named transition for frontmatter, e.g. `transition: pixelsort right`.
 
@@ -763,8 +733,19 @@ type TransitionParams = Record<string, unknown>
 Constructor params for a transition class.
 
 ---
+<!-- nav: sub -->
 
-## SwapHandler
+## Swap handler
+
+### glide.setSwapHandler()
+
+```ts
+setSwapHandler(fn: SwapHandler | null): void
+```
+
+Replace how slides swap (the transition layer uses it). `null` restores the default.
+
+### SwapHandler
 
 ```ts
 type SwapHandler = (ctx: SwapContext) => void | Promise<void>
@@ -783,15 +764,35 @@ What a `SwapHandler` gets for each slide change.
 | --- | --- | --- |
 | `from` | `number` | Slide index the deck leaves. |
 | `to` | `number` | Slide index the deck goes to. |
-| `direction` | [`Direction`](#29) | 1 = forward, -1 = back. |
+| `direction` | [`Direction`](#23) | 1 = forward, -1 = back. |
 | `stage` | `HTMLElement` | The element that holds the mounted slide. |
 | `current` | `HTMLElement \| null` | The section showing now (slide `from`). |
 | `mount` | `(duration?: number) => HTMLElement` | Replace the stage content with slide `to` and return its section. Does nothing (returns the mounted section) if another navigation already moved past `to`. `duration` (seconds) goes to `--glide-duration` on `#glide` right before the insert, so CSS that reacts to the new slide can match the transition. Pass the duration that will really play; 0 for a cut. |
 | `cut?` | `boolean` | Skip the transition (seek bar drag). |
 
----
+### glide.setPlainDom()
 
-## StepHandler
+```ts
+setPlainDom(fn: ((index: number) => boolean) | null): void
+```
+
+Choose which slides mount outside the GPU stage, as plain DOM above it
+(used by the transition layer for content it cannot capture).
+
+---
+<!-- nav: sub -->
+
+## Step handler
+
+### glide.setStepHandler()
+
+```ts
+setStepHandler(fn: StepHandler | null): void
+```
+
+Replace how steps show and hide. `null` restores the default.
+
+### StepHandler
 
 ```ts
 type StepHandler = (ctx: StepContext) => void | Promise<void>
@@ -809,12 +810,11 @@ What a `StepHandler` gets for each step change.
 | `slide` | `number` | Slide index. |
 | `from` | `number` | Steps shown before. |
 | `to` | `number` | Steps shown now. |
-| `direction` | [`Direction`](#29) | 1 = forward, -1 = back. |
+| `direction` | [`Direction`](#23) | 1 = forward, -1 = back. |
 | `els` | `HTMLElement[]` | `data-step` elements that show (forward) or hide (back) in this change. |
 | `apply` | `() => void` | Show / hide `els` in the DOM. Safe to call more than once. Does nothing once the slide is unmounted. It follows the deck's step at call time, so a late call after more steps never shows a step the deck has gone back from. |
 
 ---
-
 ## parse()
 
 ```ts
@@ -835,17 +835,15 @@ const { meta, slides } = parse(md);
 console.log(meta.title, slides.length);
 ```
 
----
-
-## ParsedDeck
+### ParsedDeck
 
 What `parse()` returns.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `meta` | [`Frontmatter`](#38) | The frontmatter. |
-| `slides` | [`Slide[]`](#37) | Every slide, hidden ones too. |
-| `stepDefaults` | [`StepDefaults`](#36) | Defaults for `data-step` elements. |
+| `meta` | [`Frontmatter`](#31) | The frontmatter. |
+| `slides` | [`Slide[]`](#30) | Every slide, hidden ones too. |
+| `stepDefaults` | [`StepDefaults`](#29) | Defaults for `data-step` elements. |
 
 ### StepDefaults
 
@@ -853,10 +851,11 @@ Deck-wide defaults for `data-step` elements.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `transition` | [`Transition`](#39) | `stepTransition`, with `transitionDefs` names expanded. |
+| `transition` | [`Transition`](#32) | `stepTransition`, with `transitionDefs` names expanded. |
 | `duration` | `number` | `stepDuration` or the default. A duration in an element's `data-step` and the transition's own `duration` beat it, as with slides. |
 
 ---
+<!-- nav: sub -->
 
 ## Slide
 
@@ -868,11 +867,11 @@ One slide, as `glide.slides` holds it.
 | `html` | `string` | Rendered HTML. The left column in `two-column`. |
 | `htmlHead?` | `string` | two-column: leading headings of the left column, shown full width above both columns. |
 | `htmlRight?` | `string` | two-column: the right column. |
-| `transition` | [`Transition`](#39) | Transition into this slide. |
+| `transition` | [`Transition`](#32) | Transition into this slide. |
 | `duration` | `number` | Seconds, for `transition`. |
-| `transitionBack?` | [`Transition`](#39) | Used when going back from this slide. Unset = `transition` played in reverse. |
+| `transitionBack?` | [`Transition`](#32) | Used when going back from this slide. Unset = `transition` played in reverse. |
 | `durationBack` | `number` | Seconds, when going back from this slide. |
-| `layout` | [`Layout`](#39) | `<!-- layout -->` of this slide, else the deck layout. |
+| `layout` | [`Layout`](#32) | `<!-- layout -->` of this slide, else the deck layout. |
 | `theme?` | `string` | `<!-- theme -->` of this slide. Unset = the deck theme. |
 | `live?` | `boolean` | Re-capture every frame. Unset = automatic (on when the slide has &lt;script&gt;, &lt;video&gt;, &lt;canvas&gt;, &lt;iframe&gt; or a GIF). |
 | `gpu?` | `boolean` | false: show as plain DOM above the GPU stage (no capture, no transition). Unset = automatic. |
@@ -882,6 +881,7 @@ One slide, as `glide.slides` holds it.
 | `data` | `Record<string, string \| true>` | Other `<!-- key: value -->` directives. |
 
 ---
+<!-- nav: sub -->
 
 ## Frontmatter
 
@@ -895,26 +895,29 @@ Deck options from the frontmatter.
 | `image?` | `string` | From the `meta:` block: `og:image` / `twitter:image`. Relative paths resolve against `url`. |
 | `url?` | `string` | From the `meta:` block: public URL of the deck, for `og:url` and absolute `og:image`. |
 | `theme?` | `string` | Deck theme. |
-| `transition?` | [`Transition`](#39) | Deck transition. |
+| `transition?` | [`Transition`](#32) | Deck transition. |
 | `duration?` | `number` | Seconds, for `transition`. |
-| `transitionBack?` | [`Transition`](#39) | For going back (`transition: zoom_in \| fade`). Unset = `transition` played in reverse. |
+| `transitionBack?` | [`Transition`](#32) | For going back (`transition: zoom_in \| fade`). Unset = `transition` played in reverse. |
 | `durationBack?` | `number` | For going back (`duration: 3 \| 1`). |
-| `stepTransition?` | [`Transition`](#39) | Transition for `data-step` elements. Same syntax as `transition`. |
+| `stepTransition?` | [`Transition`](#32) | Transition for `data-step` elements. Same syntax as `transition`. |
 | `stepDuration?` | `number` | Seconds, for `data-step` elements. |
-| `layout?` | [`Layout`](#39) | Deck layout. |
-| `header` | [`HeaderItem[]`](#39) | Items shown at the top right. |
+| `layout?` | [`Layout`](#32) | Deck layout. |
+| `header` | [`HeaderItem[]`](#32) | Items shown at the top right. |
 | `css?` | `string` | Extra stylesheet, relative to the markdown. |
 | `template?` | `string` | HTML page the CLI puts the deck into (`<meta name="glide">` and `<div id="glide-root">`), relative to the markdown. |
 | `scripts` | `string[]` | Scripts run once when the deck starts (also in print mode), relative to the markdown. `.mjs` loads as a module. |
 | `seekBar?` | `boolean` | `seekBar: false` turns off the seek bar on the page counter. Unset = on. |
-| `printSize?` | [`PrintSize`](#39) | Page size in px for print mode (`printSize: 960x540`). Unset = DEFAULT_PRINT_SIZE. |
+| `printSize?` | [`PrintSize`](#32) | Page size in px for print mode (`printSize: 960x540`). Unset = DEFAULT_PRINT_SIZE. |
 | `shaderFiles` | `Record<string, string>` | Custom shaders from `transitionDefs`: name -&gt; path, relative to the markdown. |
 | `transitionDefs` | `Record<string, Transition>` | Named transitions from `transitionDefs`, e.g. `melt: { type: pixelsort, ... }`. |
 | `data` | `Record<string, string>` | Other keys. |
 
 ---
+<!-- nav: sub -->
 
-## Transition
+## Other types
+
+### Transition
 
 A transition, as written in the frontmatter or a slide directive.
 
@@ -953,7 +956,6 @@ Page size in px.
 | `height` | `number` | Height in px. |
 
 ---
-
 ## Constants
 
 | Name | Value | Description |
