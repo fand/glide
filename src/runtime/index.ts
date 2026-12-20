@@ -13,7 +13,7 @@ export type {
   GlideScript,
   GlideEvents,
   TransitionDetail,
-} from "./glide.ts";
+} from "./types.ts";
 export { parse } from "./parse.ts";
 export type { ParsedDeck, Slide, StepDefaults } from "./parse.ts";
 export {

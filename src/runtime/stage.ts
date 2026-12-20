@@ -1,5 +1,5 @@
 import { ShaderTransition, VFX, supportsHtmlInCanvas, type TransitionClass } from "@vfx-js/core";
-import type { Glide, GlideEvents, StepContext } from "./glide.ts";
+import type { Glide, GlideEvents, StepContext } from "./types.ts";
 import type { Emitter } from "./events.ts";
 import { staticClone } from "./clone.ts";
 import { parseTransition, type Transition } from "./frontmatter.ts";
