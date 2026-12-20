@@ -35,7 +35,7 @@ test("ready waits for everything, failures included, then marks the deck", async
   assert.ok(late);
   assert.equal(el.dataset.ready, "");
   assert.equal(html.dataset.glideReady, "1");
-  // No DOM event: scripts use `deck.ready`.
+  // No DOM event: scripts use `glide.ready`.
   assert.deepEqual(events, []);
 });
 

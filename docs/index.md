@@ -371,7 +371,7 @@ A slide can hold a `<script>`. It runs each time the slide shows.
 </script>
 
 - `glide.mount(selector, fn)` calls `fn` for each match in this slide. The function it returns runs when the slide leaves.
-- `deck.mount` in a deck script does the same on every slide.
+- `glide.mount` in a deck script does the same on every slide.
 - `script:` in the frontmatter runs files once for the deck.
 - Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not.
 
@@ -393,7 +393,7 @@ See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.m
   <body>
     <!-- Runs before the deck exists. -->
     <div id="glide-root"></div>
-    <!-- Runs after it: window.glide is the deck. -->
+    <!-- Runs after it: window.glide is the glide object. -->
   </body>
 </html>
 ```
@@ -411,9 +411,9 @@ See also: [HTML template guide](https://github.com/fand/glide/blob/main/docs/tem
 ```js
 import { run } from "@fand/glide";
 
-const deck = run(md, { theme: "mocha" });
-await deck.ready;
-deck.on("change", ({ from, to }) => {});
+const glide = run(md, { theme: "mocha" });
+await glide.ready;
+glide.on("change", ({ from, to }) => {});
 ```
 
 | Option | Meaning |
@@ -428,9 +428,9 @@ deck.on("change", ({ from, to }) => {});
 
 ---
 
-## The deck object
+## The glide object
 
-`run()` returns the deck. In a page built by the CLI it is `window.glide`.
+`run()` returns the glide object (type `Glide`). In a page built by the CLI it is `window.glide`.
 
 | Member | Meaning |
 | --- | --- |

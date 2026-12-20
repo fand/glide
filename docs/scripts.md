@@ -33,7 +33,7 @@ glide builds a slide's DOM again each time the slide shows (a **mount**), and ru
 
 ### `glide.mount(selector, fn)`
 
-An inline script (classic or module) gets a `glide` for this mount of this slide. It is the deck (`glide.next()`, `glide.current`, `glide.on()`, ...) with its own `mount`.
+An inline script (classic or module) gets a `glide` for this mount of this slide. It is the [glide object](../README.md#as-a-library) (`glide.next()`, `glide.current`, `glide.on()`, ...) with its own `mount`.
 
 - `fn(el, { slide, index })` runs once for each element in this slide that matches `selector`, in document order. `slide` is the `<section>`, `index` its slide number. `.slide` matches the section itself.
 - The function `fn` returns runs when the slide leaves, before its DOM is removed. Stop loops, call `p5.remove()`, ...
@@ -60,23 +60,23 @@ Paths are relative to the md. Give one path or a list. The scripts run in order,
 
 | File | How it runs |
 | --- | --- |
-| `.js` | A classic script. The deck is `window.glide`. |
-| `.mjs` | A module. If the default export is a function, glide calls it with the deck. |
+| `.js` | A classic script. Use `window.glide`. |
+| `.mjs` | A module. If the default export is a function, glide calls it with the glide object. |
 
 For a `.mjs` default export:
 
-- Return a function to clean up. It runs on `deck.destroy()`.
-- Return a promise (an `async` function) to make glide wait. The next script and `deck.ready` wait for it, and so does `glide pdf`. Use it for a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
-- For work that starts later (e.g. inside `deck.mount`), use [`deck.waitFor(promise)`](#deckwaitforpromise).
+- Return a function to clean up. It runs on `glide.destroy()`.
+- Return a promise (an `async` function) to make glide wait. The next script and `glide.ready` wait for it, and so does `glide pdf`. Use it for a WebGL scene, or a drawing that must be in the PDF. The promise's value is the cleanup function.
+- For work that starts later (e.g. inside `glide.mount`), use [`glide.waitFor(promise)`](#glidewaitforpromise).
 
-### `deck.mount(selector, fn)`
+### `glide.mount(selector, fn)`
 
 Set up elements on every slide, and clean them up when the slide leaves:
 
 ```js
 // logo.mjs
-export default function (deck) {
-  return deck.mount("img.logo", (img) => {
+export default function (glide) {
+  return glide.mount("img.logo", (img) => {
     const spin = img.animate([{ rotate: "0turn" }, { rotate: "1turn" }], { duration: 4000, iterations: Infinity });
     return () => spin.cancel();
   });
@@ -86,7 +86,7 @@ export default function (deck) {
 - It also applies to the slide on screen when it is made. The first slide needs no call by hand.
 - It searches the mounted slide only, never glide's copies used for transitions.
 - `fn` runs right after the slide is in the DOM, before the slide's scripts start.
-- If `fn` returns a promise, `deck.ready` does not wait for it. Use [`deck.waitFor`](#deckwaitforpromise).
+- If `fn` returns a promise, `glide.ready` does not wait for it. Use [`glide.waitFor`](#glidewaitforpromise).
 - It returns a function that removes the registration and runs the cleanups of the elements mounted now.
 - An `fn` or cleanup that throws is logged and does not stop the others.
 - It is not called in print views. A deck script that draws into the print view does it by hand.
@@ -95,38 +95,38 @@ A registration lives as long as the script that made it:
 
 | Called from | Runs | Applies to | Ends |
 | --- | --- | --- | --- |
-| Deck script, template script, library code | once | every slide | `deck.destroy()`, or the returned function |
+| Deck script, template script, library code | once | every slide | `glide.destroy()`, or the returned function |
 | Inline `<script>` in a slide | on every mount | that mount of that slide | when the slide unmounts |
-| `<script src>` in a slide | once per page | every slide | `deck.destroy()` |
+| `<script src>` in a slide | once per page | every slide | `glide.destroy()` |
 
 Limits:
 
 - Module scripts do not load on `file://`. Serve the folder over http.
 - `glide build` copies the script files and the local files they import, if they are inside the md's folder. See [Files a script imports](template.md#files-a-script-imports).
 
-### `deck.waitFor(promise)`
+### `glide.waitFor(promise)`
 
-Hold `deck.ready` (and `glide pdf`) until `promise` settles. Use it for work glide cannot see, e.g. an effect drawn after the deck scripts ran:
+Hold `glide.ready` (and `glide pdf`) until `promise` settles. Use it for work glide cannot see, e.g. an effect drawn after the deck scripts ran:
 
 ```js
-export default function (deck) {
-  return deck.mount("img.vfx-logo", (img) => {
-    deck.waitFor(drawLogo(img));
+export default function (glide) {
+  return glide.mount("img.vfx-logo", (img) => {
+    glide.waitFor(drawLogo(img));
     return () => clearLogo(img);
   });
 }
 ```
 
 - A rejected promise counts as settled. glide does not log it.
-- Once the deck is ready (or destroyed), it does nothing. So a `deck.mount` function can call it on every mount.
+- Once the deck is ready (or destroyed), it does nothing. So a `glide.mount` function can call it on every mount.
 - A call made while glide is finishing still counts.
-- No timeout: a promise that never settles holds `deck.ready` forever. `glide pdf` prints after 30s anyway.
-- It works in print mode, where `deck.mount` does nothing: call it by hand there.
+- No timeout: a promise that never settles holds `glide.ready` forever. `glide pdf` prints after 30s anyway.
+- It works in print mode, where `glide.mount` does nothing: call it by hand there.
 - A slide script can call `glide.waitFor(...)`. It only matters on the first slide.
 
 ## Events
 
-`deck.on(name, fn)` calls `fn(detail)` and returns a function that removes the listener. `deck.destroy()` removes them all.
+`glide.on(name, fn)` calls `fn(detail)` and returns a function that removes the listener. `glide.destroy()` removes them all.
 
 | Name | When | Detail |
 | --- | --- | --- |
@@ -145,17 +145,17 @@ Fields of `transition`:
 
 - To move something with the transition, use `transition`. CSS that only needs the duration can use `--glide-duration` on `#glide`, with no script (see the README).
 - To act when the new slide has settled, use `change`.
-- To set up the new slide's DOM early, use `deck.mount`.
-- For the first slide, use `deck.ready`. No event fires for it.
+- To set up the new slide's DOM early, use `glide.mount`.
+- For the first slide, use `glide.ready`. No event fires for it.
 
-`deck.currentSlide` is the `<section>` on screen. Inside `transition` and `change` it is the new slide.
+`glide.currentSlide` is the `<section>` on screen. Inside `transition` and `change` it is the new slide.
 
 ### Order
 
 - With a transition: the new slide mounts (deck-wide `mount` functions run, then its scripts start), then `transition`, then `change` when the animation ends.
 - On a cut: `change` only. Cuts are `none`, `duration: 0`, `gpu: false`, `--no-gpu`, reduced motion, and a shader that fails to load.
 - A shader that fails to compile gives `transition`, then `change` at once.
-- `deck.current` and the hash change before either event. `change.step` is `deck.step` when it fires.
+- `glide.current` and the hash change before either event. `change.step` is `glide.step` when it fires.
 
 Fast keys:
 
@@ -176,10 +176,10 @@ This deck script moves a shared background (`#bg`, outside the slides) in step w
 // bg-sync.mjs
 const ease = (e, x) => (typeof e === "function" ? e(x) : e === "linear" ? x : x * x * (3 - 2 * x));
 
-/** @param {import("@fand/glide").Deck} deck */
-export default function (deck) {
+/** @param {import("@fand/glide").Glide} glide */
+export default function (glide) {
   const bg = document.getElementById("bg");
-  let pos = deck.current;
+  let pos = glide.current;
   let raf = 0;
   const place = (p) => {
     pos = p;
@@ -187,7 +187,7 @@ export default function (deck) {
   };
   place(pos);
   const offs = [
-    deck.on("transition", ({ to, duration, ease: e }) => {
+    glide.on("transition", ({ to, duration, ease: e }) => {
       cancelAnimationFrame(raf);
       // Start from where the background is, so fast keys don't jump.
       const p0 = pos;
@@ -199,7 +199,7 @@ export default function (deck) {
       };
       raf = requestAnimationFrame(tick);
     }),
-    deck.on("change", ({ to }) => {
+    glide.on("change", ({ to }) => {
       cancelAnimationFrame(raf);
       place(to);
     }),

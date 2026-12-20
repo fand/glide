@@ -1,7 +1,7 @@
-export { run, DEFAULT_THEME } from "./deck.ts";
+export { run, DEFAULT_THEME } from "./glide.ts";
 export type {
   RunOpts,
-  Deck,
+  Glide,
   Direction,
   SwapContext,
   SwapHandler,
@@ -10,10 +10,10 @@ export type {
   StepDetail,
   StepHandler,
   MountContext,
-  DeckScript,
-  DeckEvents,
+  GlideScript,
+  GlideEvents,
   TransitionDetail,
-} from "./deck.ts";
+} from "./glide.ts";
 export { parse } from "./parse.ts";
 export type { ParsedDeck, Slide, StepDefaults } from "./parse.ts";
 export {

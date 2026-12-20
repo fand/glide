@@ -1,5 +1,5 @@
 /**
- * Drives mount.md in headless Chrome and checks `deck.mount()`: deck-wide
+ * Drives mount.md in headless Chrome and checks `glide.mount()`: deck-wide
  * registrations, slide-script registrations through the bound `glide`, late
  * module scripts, async set-up functions and the deck script path. Slide
  * scripts and the deck script record what happens in `window.__log`.
@@ -39,7 +39,7 @@ async function run(cdp: Cdp, port: number): Promise<void> {
 
   await until("the deck to be ready", "document.documentElement.dataset.glideReady === '1'", 30_000);
 
-  // The deck script's `deck.mount` got the first slide with no call by hand.
+  // The deck script's `glide.mount` got the first slide with no call by hand.
   assert.deepEqual(await take("D", "D-"), [["D", 0, true]]);
 
   await evaluate(`(() => {
