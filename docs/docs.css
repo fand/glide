@@ -521,3 +521,8 @@ html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop, #docs-veil),
 #glide .slide td a code {
   color: var(--link);
 }
+
+/* API pages scroll, so do not shrink their code to fit. */
+#glide .slide.api pre code.hljs {
+  font-size: .76rem;
+}

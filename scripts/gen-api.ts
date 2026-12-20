@@ -20,36 +20,52 @@ const END = "<!-- END API REFERENCE -->";
 
 type Page = {
   title: string;
-  /** Exported names, or `Glide.name` for a method of the glide object. */
+  /**
+   * Exported names, `Glide.name` for a method of the glide object, or
+   * `# Heading` for a heading that puts the items after it one level down.
+   */
   items: string[];
   /** Show the page one level down in the menu, under the last page without `sub`. */
   sub?: boolean;
 };
 
-// Pages by use case. A page without `sub` starts a group in the menu.
+// One page per main object, with all its fields and methods. A page with
+// `sub` holds types that would make the page above too long.
 const PAGES: Page[] = [
-  { title: "run()", items: ["run"] },
-  { title: "RunOpts", items: ["RunOpts"], sub: true },
+  { title: "run()", items: ["run", "RunOpts"] },
 
-  { title: "Glide", items: ["Glide"] },
-  { title: "Navigation", items: ["Glide.next", "Glide.prev", "Glide.goto"], sub: true },
-  { title: "Events", items: ["Glide.on", "GlideEvents"], sub: true },
-  { title: "Event details", items: ["TransitionDetail", "ChangeDetail", "StepDetail", "Direction"], sub: true },
-  { title: "Mounting", items: ["Glide.mount", "MountContext"], sub: true },
-  { title: "Lifecycle", items: ["Glide.waitFor", "Glide.destroy", "GlideScript"], sub: true },
-
-  { title: "Transitions", items: ["registerTransition", "TransitionDef", "TransitionParams"] },
   {
-    title: "Swap handler",
-    items: ["Glide.setSwapHandler", "SwapHandler", "SwapContext", "Glide.setPlainDom"],
+    title: "Glide",
+    items: [
+      "Glide",
+      "# Methods",
+      "Glide.on",
+      "Glide.mount",
+      "Glide.waitFor",
+      "Glide.next",
+      "Glide.prev",
+      "Glide.goto",
+      "Glide.destroy",
+      "Glide.setSwapHandler",
+      "Glide.setStepHandler",
+      "Glide.setPlainDom",
+      "# Types",
+      "MountContext",
+      "GlideScript",
+    ],
+  },
+  {
+    title: "Events",
+    items: ["GlideEvents", "TransitionDetail", "ChangeDetail", "StepDetail", "Direction"],
     sub: true,
   },
-  { title: "Step handler", items: ["Glide.setStepHandler", "StepHandler", "StepContext"], sub: true },
+  { title: "Handlers", items: ["SwapHandler", "SwapContext", "StepHandler", "StepContext"], sub: true },
+
+  { title: "Transition", items: ["Transition", "registerTransition", "TransitionDef", "TransitionParams"] },
 
   { title: "parse()", items: ["parse", "ParsedDeck", "StepDefaults"] },
-  { title: "Slide", items: ["Slide"], sub: true },
-  { title: "Frontmatter", items: ["Frontmatter"], sub: true },
-  { title: "Other types", items: ["Transition", "Layout", "HeaderItem", "PrintSize"], sub: true },
+  { title: "Slide", items: ["Slide", "Layout"] },
+  { title: "Frontmatter", items: ["Frontmatter", "HeaderItem", "PrintSize"] },
 
   {
     title: "Constants",
@@ -261,9 +277,9 @@ function label(name: string): string {
   return decl && ts.isFunctionDeclaration(decl) ? `${name}()` : name;
 }
 
-/** Lines of one item; `heading` is set when the page has more than one. */
-function renderItem(name: string, heading: boolean): string[] {
-  const out = heading ? [`### ${label(name)}`, ""] : [];
+/** Lines of one item, under a heading of `heading` (`###`), or none. */
+function renderItem(name: string, heading: string | null): string[] {
+  const out = heading ? [`${heading} ${label(name)}`, ""] : [];
   if (name.startsWith(METHOD)) {
     const m = methods.get(name.slice(METHOD.length));
     if (!m) {
@@ -315,6 +331,25 @@ function renderConstants(names: string[]): string[] {
   return out;
 }
 
+/** Items of a page. The first one has no heading when it names the page. */
+function renderPage(page: Page): string[] {
+  const out: string[] = [];
+  let level = "###";
+  page.items.forEach((n, i) => {
+    if (i > 0) {
+      out.push("");
+    }
+    if (n.startsWith("# ")) {
+      out.push(`### ${n.slice(2)}`);
+      level = "####";
+      return;
+    }
+    const named = i === 0 && label(n) === page.title;
+    out.push(...renderItem(n, page.items.length > 1 && !named ? level : null));
+  });
+  return out;
+}
+
 type Slide = { title: string; sub: boolean; body: () => string[] };
 
 function slides(): Slide[] {
@@ -326,13 +361,7 @@ function slides(): Slide[] {
     return {
       title: page.title,
       sub: !!page.sub,
-      body: () =>
-        consts
-          ? renderConstants(page.items)
-          : page.items.flatMap((n, i) => [
-              ...(i > 0 ? [""] : []),
-              ...renderItem(n, page.items.length > 1 && label(n) !== page.title),
-            ]),
+      body: () => (consts ? renderConstants(page.items) : renderPage(page)),
     };
   });
 }
@@ -347,7 +376,8 @@ if (b < 0 || e < b) {
   process.exit(1);
 }
 
-const listed = new Set(PAGES.flatMap((p) => p.items));
+const isHeading = (n: string) => n.startsWith("# ");
+const listed = new Set(PAGES.flatMap((p) => p.items.filter((n) => !isHeading(n))));
 for (const name of exportsByName.keys()) {
   if (!listed.has(name)) {
     errors.add(`export not on a page in scripts/gen-api.ts: ${name}`);
@@ -359,7 +389,7 @@ for (const name of methods.keys()) {
   }
 }
 for (const page of PAGES) {
-  for (const n of page.items) {
+  for (const n of page.items.filter((x) => !isHeading(x))) {
     if (pageOf.has(n)) {
       errors.add(`on two pages: ${n}`);
     }
@@ -373,8 +403,11 @@ const offset = parse(md.slice(0, b)).slides.length;
 list.forEach((s, i) => slideOf.set(s.title, offset + i + 1));
 
 // `<!-- nav: sub -->` lands in `slide.data.nav`; docs/page.html indents those pages.
+// `api` lets docs.css keep code at full size on these long, scrolling pages.
 const body = list
-  .map((s) => [...(s.sub ? ["<!-- nav: sub -->", ""] : []), `## ${s.title}`, "", ...s.body()].join("\n"))
+  .map((s) =>
+    ["<!-- class: api -->", ...(s.sub ? ["<!-- nav: sub -->"] : []), "", `## ${s.title}`, "", ...s.body()].join("\n"),
+  )
   .join("\n\n---\n");
 const generated = `${BEGIN}\n\n---\n${body}\n\n${END}`;
 const next = md.slice(0, b) + generated + md.slice(e + END.length);
