@@ -1,10 +1,19 @@
+/** Slide layout. */
 export type Layout = "normal" | "center" | "two-column";
 
-export type HeaderItem = { text: string; url?: string };
+/** One `header:` item, shown at the top right. */
+export type HeaderItem = {
+  /** Shown text. */
+  text: string;
+  /** Link target. Unset = plain text. */
+  url?: string;
+};
 
 export type TransitionEase = "smoothstep" | "linear";
 
+/** A transition, as written in the frontmatter or a slide directive. */
 export type Transition = {
+  /** Transition name, e.g. `pixelsort`. */
   name: string;
   /** Words after the name, e.g. `right` in `pixelsort right`. */
   args: string[];
@@ -12,12 +21,21 @@ export type Transition = {
   params?: Record<string, string | number | boolean>;
   /** Seconds. Beats the deck's `duration`, loses to a slide's `<!-- duration -->`. */
   duration?: number;
+  /** Ease curve. Unset = the transition's default. */
   ease?: TransitionEase;
 };
 
-export type PrintSize = { width: number; height: number };
+/** Page size in px. */
+export type PrintSize = {
+  /** Width in px. */
+  width: number;
+  /** Height in px. */
+  height: number;
+};
 
+/** Deck options from the frontmatter. */
 export type Frontmatter = {
+  /** Page title. */
   title?: string;
   /** HTML `lang`, e.g. `ja`. */
   lang?: string;
@@ -27,8 +45,11 @@ export type Frontmatter = {
   image?: string;
   /** From the `meta:` block: public URL of the deck, for `og:url` and absolute `og:image`. */
   url?: string;
+  /** Deck theme. */
   theme?: string;
+  /** Deck transition. */
   transition?: Transition;
+  /** Seconds, for `transition`. */
   duration?: number;
   /** For going back (`transition: zoom_in | fade`). Unset = `transition` played in reverse. */
   transitionBack?: Transition;
@@ -38,8 +59,11 @@ export type Frontmatter = {
   stepTransition?: Transition;
   /** Seconds, for `data-step` elements. */
   stepDuration?: number;
+  /** Deck layout. */
   layout?: Layout;
+  /** Items shown at the top right. */
   header: HeaderItem[];
+  /** Extra stylesheet, relative to the markdown. */
   css?: string;
   /** HTML page the CLI puts the deck into (`<meta name="glide">` and `<div id="glide-root">`), relative to the markdown. */
   template?: string;
@@ -53,13 +77,19 @@ export type Frontmatter = {
   shaderFiles: Record<string, string>;
   /** Named transitions from `transitionDefs`, e.g. `melt: { type: pixelsort, ... }`. */
   transitionDefs: Record<string, Transition>;
+  /** Other keys. */
   data: Record<string, string>;
 };
 
+/** Transition when the deck sets none. */
 export const DEFAULT_TRANSITION = "swipe";
+/** Seconds, when the deck sets none. */
 export const DEFAULT_DURATION = 0.5;
+/** Step transition when the deck sets none. */
 export const DEFAULT_STEP_TRANSITION = "crossfade";
+/** Step seconds, when the deck sets none. */
 export const DEFAULT_STEP_DURATION = 0.3;
+/** Print / PDF page size when the deck sets none. */
 export const DEFAULT_PRINT_SIZE: PrintSize = { width: 1280, height: 720 };
 
 const LAYOUTS: Layout[] = ["normal", "center", "two-column"];

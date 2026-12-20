@@ -505,3 +505,15 @@ html.glide-print :is(#docs-nav, #docs-menu, #docs-backdrop, #docs-veil),
     display: none;
   }
 }
+
+/* API tables: break names and types only at spaces, never mid-word. */
+#glide .slide td code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+#glide .slide td:first-child code {
+  white-space: nowrap;
+}
+#glide .slide td a code {
+  color: var(--link);
+}

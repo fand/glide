@@ -15,19 +15,27 @@ import {
   type Transition,
 } from "./frontmatter.ts";
 
+/** One slide, as `glide.slides` holds it. */
 export type Slide = {
+  /** Its index in the deck, from 0. */
   index: number;
+  /** Rendered HTML. The left column in `two-column`. */
   html: string;
   /** two-column: leading headings of the left column, shown full width above both columns. */
   htmlHead?: string;
+  /** two-column: the right column. */
   htmlRight?: string;
+  /** Transition into this slide. */
   transition: Transition;
+  /** Seconds, for `transition`. */
   duration: number;
   /** Used when going back from this slide. Unset = `transition` played in reverse. */
   transitionBack?: Transition;
   /** Seconds, when going back from this slide. */
   durationBack: number;
+  /** `<!-- layout -->` of this slide, else the deck layout. */
   layout: Layout;
+  /** `<!-- theme -->` of this slide. Unset = the deck theme. */
   theme?: string;
   /**
    * Re-capture every frame. Unset = automatic (on when the slide has
@@ -42,6 +50,7 @@ export type Slide = {
   section?: string;
   /** Classes from `<!-- class: a b -->`, added to the section after glide's own. This slide only. */
   classes: string[];
+  /** Other `<!-- key: value -->` directives. */
   data: Record<string, string | true>;
 };
 
@@ -56,7 +65,15 @@ export type StepDefaults = {
   duration: number;
 };
 
-export type ParsedDeck = { meta: Frontmatter; slides: Slide[]; stepDefaults: StepDefaults };
+/** What `parse()` returns. */
+export type ParsedDeck = {
+  /** The frontmatter. */
+  meta: Frontmatter;
+  /** Every slide, hidden ones too. */
+  slides: Slide[];
+  /** Defaults for `data-step` elements. */
+  stepDefaults: StepDefaults;
+};
 
 const marked = new Marked({
   gfm: true,
@@ -186,6 +203,19 @@ function renderMarkdown(src: string): string {
   return marked.parse(src, { async: false }) as string;
 }
 
+/**
+ * Parse a deck without showing it: frontmatter, slides and their HTML.
+ * Needs no DOM.
+ *
+ * @param md Markdown source, with frontmatter.
+ * @example
+ * ```js
+ * import { parse } from "@fand/glide";
+ *
+ * const { meta, slides } = parse(md);
+ * console.log(meta.title, slides.length);
+ * ```
+ */
 export function parse(md: string): ParsedDeck {
   const { meta, body } = parseFrontmatter(md);
   const chunks = splitOutsideFences(body, "---");
