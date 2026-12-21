@@ -90,7 +90,7 @@ glide pdf slide.md             # ./slide.pdf (needs Chrome)
 - **Print**: press `⌘P` / `Ctrl+P`, or open [`?print`](./?print). Slide scripts do not run, and all steps show.
 - **Embed**: see the [next slide](#4).
 
-See also: [PDF export](https://github.com/fand/glide#pdf-export) in the README.
+See also: [CLI guide](https://github.com/fand/glide/blob/main/docs/cli.md).
 
 ---
 
@@ -116,7 +116,7 @@ This deck, embedded:
 - The bar at the bottom right has prev / next, fullscreen and a link to the full deck.
 - Click the deck first to use the keys. `#N` picks the first slide: `?embed#5`.
 
-See also: [Embed in a page](https://github.com/fand/glide#embed-in-a-page) in the README.
+See also: [Embed in a page](https://github.com/fand/glide/blob/main/docs/cli.md#embed-in-a-page).
 
 ---
 <!-- section: Markdown -->
@@ -221,6 +221,7 @@ Headings at the top of the left side span both columns.
 - `#N` in the URL opens slide N. `#N.S` opens it with S steps shown.
 - Clicks on links, forms, `canvas`, `video` and `iframe` do not turn the page. Nor does anything inside `[data-glide-interactive]`.
 - A focused text field takes the keys. Press `Esc` to give them back.
+- Click the page counter to show a seek bar.
 
 ---
 
@@ -300,7 +301,7 @@ This slide came in with `melt`, the `pixelsort` above.
 | `pixel_stretch`, `slit_scan` | |
 | `tile` | Direction, `hex` or `square`, tile count: `tile left square 8` |
 
-Unknown names fall back to `crossfade`. See also: [what each transition does](https://github.com/fand/glide#transitions).
+Unknown names fall back to `crossfade`. See also: [Transitions guide](https://github.com/fand/glide/blob/main/docs/transitions.md).
 
 ---
 <!-- transition: wipe -->
@@ -375,7 +376,7 @@ A slide can hold a `<script>`. It runs each time the slide shows.
 - `script:` in the frontmatter runs files once for the deck.
 - Video, canvas and GIFs stay live in transitions. Cross-origin iframes do not.
 
-See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.md), [What the GPU stage can show](https://github.com/fand/glide#what-the-gpu-stage-can-show).
+See also: [Scripts guide](https://github.com/fand/glide/blob/main/docs/scripts.md), [What the GPU stage can show](https://github.com/fand/glide/blob/main/docs/transitions.md#what-the-gpu-stage-can-show).
 
 ---
 
@@ -409,7 +410,7 @@ See also: [HTML template guide](https://github.com/fand/glide/blob/main/docs/tem
 
 ## Links
 
-[GitHub](https://github.com/fand/glide) · [Examples](https://github.com/fand/glide/tree/main/examples) · [Changelog](https://github.com/fand/glide/blob/main/CHANGELOG.md)
+[GitHub](https://github.com/fand/glide) · [Guides](https://github.com/fand/glide/tree/main/docs) · [Examples](https://github.com/fand/glide/tree/main/examples) · [Changelog](https://github.com/fand/glide/blob/main/CHANGELOG.md)
 
 MIT License
 
