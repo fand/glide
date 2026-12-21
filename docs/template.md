@@ -20,9 +20,9 @@ You do not need a template for:
 
 | You want | Use instead |
 | --- | --- |
-| A description, OG image, canonical URL | the [`meta:` block](../README.md#meta-tags) |
+| A description, OG image, canonical URL | the [`meta:` block](markdown.md#meta-tags) |
 | An extra stylesheet | `css:` |
-| Deck-wide scripts that get the glide object, also in print mode | [`script:`](../README.md#deck-scripts) |
+| Deck-wide scripts that get the glide object, also in print mode | [`script:`](scripts.md#deck-scripts) |
 | A script for one slide | a `<script>` in that slide |
 
 `script:` files run after the deck is built and get the deck as an argument; a template is the only way to run something *before* that, or to change the `<head>`.
@@ -85,7 +85,7 @@ glide replaces the two placeholders and leaves everything else as you wrote it:
 
 ### Head
 
-`<meta name="glide">` is replaced by charset, viewport, `<title>`, the [meta tags](../README.md#meta-tags) and a base style. glide skips a tag if your page already has the same one anywhere before `#glide-root`:
+`<meta name="glide">` is replaced by charset, viewport, `<title>`, the [meta tags](markdown.md#meta-tags) and a base style. glide skips a tag if your page already has the same one anywhere before `#glide-root`:
 
 - `<meta charset>`
 - `<meta name="viewport">`
@@ -100,7 +100,7 @@ So to override glide's `<title>` or viewport, just write your own. Put `<meta na
 The deck (`#glide`) is created inside `<div id="glide-root"></div>`. It is `position: fixed` and fills the window, so other markup in the body sits behind or above it depending on stacking: give overlays a `position: fixed` and a `z-index`.
 
 - **Above `#glide-root`**: the deck does not exist yet. Good for a loading screen or anything that must show on the first paint.
-- **Below `#glide-root`**: `window.glide` is the [glide object](../README.md#as-a-library) (`glide.current`, `glide.el`, `glide.next()`, `glide.on("change", ...)`, ...).
+- **Below `#glide-root`**: `window.glide` is the [glide object](scripts.md#the-glide-object) (`glide.current`, `glide.el`, `glide.next()`, `glide.on("change", ...)`, ...).
 
 ## Recipes
 
@@ -131,7 +131,7 @@ To track slide views, call `glide.on("change", ...)` in a script below `#glide-r
 
 ### Loading screen
 
-A cover above `#glide-root` shows from the first paint and hides the deck until [`glide.ready`](../README.md#ready) resolves: styles, fonts, the first slide's media, the deck scripts, the GPU stage and the promises given to `glide.waitFor`.
+A cover above `#glide-root` shows from the first paint and hides the deck until [`glide.ready`](scripts.md#ready) resolves: styles, fonts, the first slide's media, the deck scripts, the GPU stage and the promises given to `glide.waitFor`.
 
 ```html
 <body>
@@ -153,7 +153,7 @@ A cover above `#glide-root` shows from the first paint and hides the deck until 
 
 Keep the cover out of print and PDF: see [Print and PDF](#print-and-pdf).
 
-If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up), make its default export `async`: `glide.ready` waits for it. For work that starts later (e.g. inside `glide.mount`), call [`glide.waitFor(promise)`](../README.md#ready).
+If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up), make its default export `async`: `glide.ready` waits for it. For work that starts later (e.g. inside `glide.mount`), call [`glide.waitFor(promise)`](scripts.md#glidewaitforpromise).
 
 ### Run code once the deck exists
 
@@ -169,7 +169,7 @@ If a deck script needs to finish before the cover goes away (e.g. WebGL warm-up)
 </script>
 ```
 
-For anything larger, or that needs cleanup on `glide.destroy()`, prefer a [`script:`](../README.md#deck-scripts) module.
+For anything larger, or that needs cleanup on `glide.destroy()`, prefer a [`script:`](scripts.md#deck-scripts) module.
 
 ## Print and PDF
 
@@ -178,7 +178,7 @@ Template scripts and markup are on the page in every mode, including `?print`, `
 - `?print` and `glide pdf`: check `new URLSearchParams(location.search).has("print")`, or `glide.print` below `#glide-root`.
 - `⌘P` in a live deck: glide adds the class `glide-print` to `<html>` while the print view is up. Hide overlays with `html.glide-print #my-overlay { display: none; }` and `@media print`.
 
-`glide pdf` prints once the deck is [ready](../README.md#ready) (`<html data-glide-ready="1">`). If something must be drawn before printing, do it in a deck script whose default export returns a promise; `glide pdf` waits for it. Template scripts are not waited for.
+`glide pdf` prints once the deck is [ready](scripts.md#ready) (`<html data-glide-ready="1">`). If something must be drawn before printing, do it in a deck script whose default export returns a promise; `glide pdf` waits for it. Template scripts are not waited for.
 
 ## glide build
 
